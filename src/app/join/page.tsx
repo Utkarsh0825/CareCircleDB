@@ -1,0 +1,127 @@
+"use client"
+
+import { useState } from "react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { Heart, ArrowRight } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { createClient } from "@/lib/supabase/client"
+
+export default function JoinCirclePage() {
+  const [inviteCode, setInviteCode] = useState("")
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState("")
+  const router = useRouter()
+  const supabase = createClient()
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+    setError("")
+
+    try {
+      // Validate invite code format
+      if (!inviteCode.match(/^CARE-\d{4}$/)) {
+        setError("Invalid invite code format. Please use format: CARE-1234")
+        setLoading(false)
+        return
+      }
+
+      // Check if circle exists
+      const { data: circle, error: circleError } = await supabase
+        .from('circles')
+        .select('*')
+        .eq('invite_code', inviteCode)
+        .eq('is_active', true)
+        .single()
+
+      if (circleError || !circle) {
+        setError("Invalid invite code. Please check and try again.")
+        setLoading(false)
+        return
+      }
+
+      // Redirect to sign up with invite code
+      router.push(`/auth/signup?invite=${inviteCode}`)
+    } catch (err) {
+      setError("Something went wrong. Please try again.")
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+      <div className="w-full max-w-md">
+        {/* Header */}
+        <div className="text-center mb-8">
+          <div className="flex items-center justify-center mb-4">
+            <Heart className="h-8 w-8 text-primary mr-2" />
+            <span className="text-2xl font-bold">CareCircle</span>
+          </div>
+        </div>
+
+        {/* Join Circle Card */}
+        <Card>
+          <CardHeader className="text-center">
+            <CardTitle className="text-2xl">Join a Care Circle</CardTitle>
+            <CardDescription>
+              Enter your invite code to join a support circle as a Caregiver
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label htmlFor="inviteCode" className="block text-sm font-medium mb-2">
+                  Invite Code
+                </label>
+                <Input
+                  id="inviteCode"
+                  type="text"
+                  placeholder="e.g., CARE-1234"
+                  value={inviteCode}
+                  onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                  required
+                />
+                <p className="text-sm text-muted-foreground mt-1">
+                  Demo: Use CARE-1234
+                </p>
+              </div>
+
+              {error && (
+                <div className="text-sm text-destructive bg-destructive/10 p-3 rounded-md">
+                  {error}
+                </div>
+              )}
+
+              <div className="text-sm text-muted-foreground">
+                As a Caregiver, you'll be able to claim tasks, read updates, and support the patient.
+              </div>
+
+              <Button type="submit" className="w-full" disabled={loading}>
+                {loading ? "Validating..." : "Continue"}
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            </form>
+
+            <div className="mt-6 text-center space-y-2">
+              <p className="text-sm text-muted-foreground">
+                Already have an account?{" "}
+                <Link href="/auth/signin" className="text-primary hover:underline">
+                  Sign in here
+                </Link>
+              </p>
+              <p className="text-sm text-muted-foreground">
+                Are you a patient?{" "}
+                <Link href="/patient/create-circle" className="text-primary hover:underline">
+                  Create your circle
+                </Link>
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  )
+}
