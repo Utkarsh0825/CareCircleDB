@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { createClient } from "@/lib/supabase/client"
 
+export const dynamic = 'force-dynamic'
+
 export default function SignUpPage() {
   const [formData, setFormData] = useState({
     displayName: "",
