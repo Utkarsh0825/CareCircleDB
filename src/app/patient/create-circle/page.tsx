@@ -60,26 +60,45 @@ export default function CreateCirclePage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle>Create Your Care Circle</CardTitle>
+        <CardHeader className="text-center">
+          <CardTitle className="text-2xl">Create Your Circle</CardTitle>
+          <p className="text-muted-foreground">
+            Set up your care circle and invite caregivers to join
+          </p>
         </CardHeader>
         <CardContent className="space-y-4">
           <div>
-            <label className="block text-sm font-medium mb-2">Circle Name</label>
+            <label htmlFor="circleName" className="block text-sm font-medium mb-2">
+              Circle Name
+            </label>
             <Input
+              id="circleName"
+              type="text"
+              placeholder="e.g., Sarah's Support Circle"
               value={circleName}
               onChange={(e) => setCircleName(e.target.value)}
-              placeholder="e.g., Sarah's Support Circle"
+              required
             />
           </div>
+
+          <div className="space-y-3">
+            <h4 className="font-medium">As a Patient, you can:</h4>
+            <ul className="text-sm text-muted-foreground space-y-1">
+              <li>• Create tasks for caregivers to help with</li>
+              <li>• Share daily updates and mood</li>
+              <li>• Track your chemo treatment schedule</li>
+              <li>• Receive support from your care circle</li>
+            </ul>
+          </div>
+
           <Button 
             onClick={createCircle} 
             disabled={creating || !circleName.trim()}
             className="w-full"
           >
-            {creating ? 'Creating...' : 'Create Circle'}
+            {creating ? "Creating Circle..." : "Create Circle"}
           </Button>
         </CardContent>
       </Card>

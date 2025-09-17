@@ -48,58 +48,27 @@ export default function CalendarPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date])
 
-  // Realtime updates for claims and tasks
-  useEffect(() => {
-    if (!circleId) return
-    const channel = supabase.channel(`calendar-${circleId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'task_claims' }, () => {
-        // refetch for current day
-        const refetch = async () => {
-          const iso = format(date, 'yyyy-MM-dd')
-          const { data } = await supabase
-            .from('tasks')
-            .select('id, title, task_date, start_time, end_time, max_slots, claimed_slots, location')
-            .eq('circle_id', circleId)
-            .eq('task_date', iso)
-            .order('start_time', { ascending: true })
-          setTasks(data || [])
-        }
-        refetch()
-      })
-      .subscribe()
-
-    return () => {
-      supabase.removeChannel(channel)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [circleId, date])
-
-  const handleClaim = async (taskId: string) => {
+  const claimTask = async (taskId: string) => {
+    setClaimingId(taskId)
     try {
-      setClaimingId(taskId)
-      const res = await fetch("/api/tasks/claim", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+      const res = await fetch('/api/tasks/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ task_id: taskId })
       })
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}))
-        alert(err.message || "Unable to claim this task. Please try again.")
-        return
-      }
-      // refresh list
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.message)
+      // Refresh tasks
       const iso = format(date, 'yyyy-MM-dd')
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
-      const { data: profile } = await supabase.from('users').select('*').eq('id', user.id).single()
-      if (!profile?.circle_id) return
-      const { data } = await supabase
+      const { data: tasks } = await supabase
         .from('tasks')
         .select('id, title, task_date, start_time, end_time, max_slots, claimed_slots, location')
-        .eq('circle_id', profile.circle_id)
+        .eq('circle_id', circleId)
         .eq('task_date', iso)
         .order('start_time', { ascending: true })
-      setTasks(data || [])
+      setTasks(tasks || [])
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Failed to claim task')
     } finally {
       setClaimingId(null)
     }
@@ -107,16 +76,18 @@ export default function CalendarPage() {
 
   return (
     <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold">Calendar</h1>
+        <p className="text-muted-foreground">View and claim tasks for the day</p>
+      </div>
+
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">Calendar</h1>
-          <p className="text-muted-foreground">View and manage tasks for your support circle</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={() => setDate(addDays(date, -1))}>Prev</Button>
-          <Button variant="outline" disabled className="rounded-full">
-            <CalendarIcon className="mr-2 h-4 w-4" /> {format(date, 'MMM d, yyyy')}
-          </Button>
+        <div className="flex items-center space-x-4">
+          <Button variant="outline" onClick={() => setDate(addDays(date, -1))}>Previous</Button>
+          <div className="flex items-center space-x-2">
+            <CalendarIcon className="h-4 w-4" />
+            <span className="font-medium">{format(date, 'EEEE, MMMM d, yyyy')}</span>
+          </div>
           <Button variant="outline" onClick={() => setDate(addDays(date, 1))}>Next</Button>
         </div>
       </div>
@@ -137,24 +108,28 @@ export default function CalendarPage() {
               </div>
             ) : (
               <div className="space-y-3">
-                {tasks.map((t) => (
-                  <div key={t.id} className="flex items-center justify-between rounded-lg border p-3">
-                    <div>
-                      <p className="font-medium">{t.title}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {t.start_time} - {t.end_time} {t.location ? `· ${t.location}` : ''}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="text-sm text-muted-foreground">
-                        {t.claimed_slots}/{t.max_slots} claimed
+                {tasks.map(task => (
+                  <div key={task.id} className="border rounded-lg p-4">
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <h3 className="font-medium">{task.title}</h3>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          {task.start_time} - {task.end_time}
+                        </p>
+                        {task.location && (
+                          <p className="text-sm text-muted-foreground">📍 {task.location}</p>
+                        )}
+                        <p className="text-sm text-muted-foreground mt-2">
+                          {task.claimed_slots} of {task.max_slots} slots claimed
+                        </p>
                       </div>
                       <Button
                         size="sm"
-                        disabled={t.claimed_slots >= t.max_slots || claimingId === t.id}
-                        onClick={() => handleClaim(t.id)}
+                        onClick={() => claimTask(task.id)}
+                        disabled={task.claimed_slots >= task.max_slots || claimingId === task.id}
                       >
-                        {claimingId === t.id ? 'Claiming...' : 'Claim'}
+                        {claimingId === task.id ? 'Claiming...' : 
+                         task.claimed_slots >= task.max_slots ? 'Full' : 'Claim'}
                       </Button>
                     </div>
                   </div>
@@ -166,16 +141,22 @@ export default function CalendarPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Upcoming</CardTitle>
-            <CardDescription>Next 30 days</CardDescription>
+            <CardTitle>Quick Actions</CardTitle>
+            <CardDescription>Manage your tasks</CardDescription>
           </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground">Coming soon</p>
+          <CardContent className="space-y-4">
+            <Button className="w-full" variant="outline">
+              View All Tasks
+            </Button>
+            <Button className="w-full" variant="outline">
+              Download Calendar
+            </Button>
+            <Button className="w-full" variant="outline">
+              Set Reminders
+            </Button>
           </CardContent>
         </Card>
       </div>
     </div>
   )
 }
-
-

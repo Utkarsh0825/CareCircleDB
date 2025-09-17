@@ -62,12 +62,12 @@ export default function JoinCirclePage() {
           </div>
         </div>
 
-        {/* Join Circle Card */}
+        {/* Join Form */}
         <Card>
           <CardHeader className="text-center">
-            <CardTitle className="text-2xl">Join a Care Circle</CardTitle>
+            <CardTitle className="text-2xl">Join a Circle</CardTitle>
             <CardDescription>
-              Enter your invite code to join a support circle as a Caregiver
+              Enter your invite code to join a care circle
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -79,13 +79,13 @@ export default function JoinCirclePage() {
                 <Input
                   id="inviteCode"
                   type="text"
-                  placeholder="e.g., CARE-1234"
+                  placeholder="CARE-1234"
                   value={inviteCode}
                   onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
                   required
                 />
-                <p className="text-sm text-muted-foreground mt-1">
-                  Demo: Use CARE-1234
+                <p className="text-xs text-muted-foreground mt-1">
+                  Format: CARE-XXXX (8 characters)
                 </p>
               </div>
 

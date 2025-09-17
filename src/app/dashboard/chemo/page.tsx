@@ -23,7 +23,6 @@ export default function ChemoPage() {
       if (!user) return
       const { data: profile } = await supabase.from('users').select('circle_id').eq('id', user.id).single()
       if (!profile?.circle_id) return
-      setCircleId(profile.circle_id)
       const { data } = await supabase
         .from('chemo_treatments')
         .select('id, start_date, cycle_length_days, total_cycles, current_cycle, status')
@@ -63,5 +62,3 @@ export default function ChemoPage() {
     </div>
   )
 }
-
-

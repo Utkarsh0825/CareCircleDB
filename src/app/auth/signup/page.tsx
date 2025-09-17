@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Heart, ArrowLeft, Users } from "lucide-react"
@@ -24,13 +24,7 @@ export default function SignUpPage() {
   const inviteCode = searchParams.get('invite')
   const supabase = createClient()
 
-  useEffect(() => {
-    if (inviteCode) {
-      fetchCircleInfo(inviteCode)
-    }
-  }, [inviteCode, fetchCircleInfo])
-
-  const fetchCircleInfo = async (code: string) => {
+  const fetchCircleInfo = useCallback(async (code: string) => {
     try {
       const { data: circle, error } = await supabase
         .from('circles')
@@ -48,7 +42,13 @@ export default function SignUpPage() {
     } catch {
       setError("Failed to validate invite code")
     }
-  }
+  }, [supabase])
+
+  useEffect(() => {
+    if (inviteCode) {
+      fetchCircleInfo(inviteCode)
+    }
+  }, [inviteCode, fetchCircleInfo])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
