@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     }
 
     // Invoke our SendGrid-powered edge function
-    const { error } = await supabase.functions.invoke('resend-email', {
+    const { error } = await supabase.functions.invoke('send-email', {
       body: {
         to: body.to,
         subject: body.subject,
