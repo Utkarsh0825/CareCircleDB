@@ -14,7 +14,9 @@ export default function CreateCirclePage() {
   const [creating, setCreating] = useState(false)
 
   const generateInviteCode = () => {
-    return Math.random().toString(36).substring(2, 10).toUpperCase()
+    const prefix = 'CARE'
+    const randomNumber = Math.floor(1000 + Math.random() * 9000)
+    return `${prefix}${randomNumber}`
   }
 
   const createCircle = async () => {

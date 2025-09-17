@@ -24,7 +24,7 @@ export function formatTime(time: string) {
 export function generateInviteCode(): string {
   const prefix = 'CARE'
   const randomNumber = Math.floor(1000 + Math.random() * 9000)
-  return `${prefix}-${randomNumber}`
+  return `${prefix}${randomNumber}`
 }
 
 export function getInitials(name: string): string {

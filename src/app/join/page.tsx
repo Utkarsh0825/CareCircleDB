@@ -22,9 +22,9 @@ export default function JoinCirclePage() {
     setError("")
 
     try {
-      // Validate invite code format - accept both CARE-1234 and CARE1234 formats
-      if (!inviteCode.match(/^CARE-?\d{4}$/)) {
-        setError("Invalid invite code format. Please use format: CARE-1234 or CARE1234")
+      // Validate invite code format - exactly 8 characters: 4 letters + 4 numbers
+      if (!inviteCode.match(/^[A-Z]{4}\d{4}$/)) {
+        setError("Invalid invite code format. Please use format: CARE1234 (8 characters)")
         setLoading(false)
         return
       }
@@ -79,13 +79,14 @@ export default function JoinCirclePage() {
                 <Input
                   id="inviteCode"
                   type="text"
-                  placeholder="CARE-1234"
+                  placeholder="CARE1234"
                   value={inviteCode}
                   onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                  maxLength={8}
                   required
                 />
                 <p className="text-xs text-muted-foreground mt-1">
-                  Format: CARE-1234 or CARE1234
+                  Format: CARE1234 (8 characters: 4 letters + 4 numbers)
                 </p>
               </div>
 
