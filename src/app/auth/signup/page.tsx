@@ -18,7 +18,7 @@ export default function SignUpPage() {
   })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
-  const [circleInfo, setCircleInfo] = useState<any>(null)
+  const [circleInfo, setCircleInfo] = useState<{ id: string; name: string; invite_code: string } | null>(null)
   const router = useRouter()
   const searchParams = useSearchParams()
   const inviteCode = searchParams.get('invite')
@@ -28,7 +28,7 @@ export default function SignUpPage() {
     if (inviteCode) {
       fetchCircleInfo(inviteCode)
     }
-  }, [inviteCode])
+  }, [inviteCode, fetchCircleInfo])
 
   const fetchCircleInfo = async (code: string) => {
     try {
@@ -45,7 +45,7 @@ export default function SignUpPage() {
       }
 
       setCircleInfo(circle)
-    } catch (err) {
+    } catch {
       setError("Failed to validate invite code")
     }
   }
@@ -102,7 +102,7 @@ export default function SignUpPage() {
         // Redirect to dashboard
         router.push('/dashboard')
       }
-    } catch (err) {
+    } catch {
       setError("Something went wrong. Please try again.")
       setLoading(false)
     }
@@ -164,7 +164,7 @@ export default function SignUpPage() {
           <CardHeader className="text-center">
             <CardTitle className="text-2xl">Join as a Caregiver</CardTitle>
             <CardDescription>
-              You're joining {circleInfo?.name || 'Care Circle'}
+              You&apos;re joining {circleInfo?.name || 'Care Circle'}
             </CardDescription>
           </CardHeader>
           <CardContent>

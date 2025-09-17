@@ -56,7 +56,8 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ ok: true, notified: caregivers.length })
-  } catch (e: any) {
-    return NextResponse.json({ message: e?.message || 'Unexpected error' }, { status: 500 })
+  } catch (e: unknown) {
+    const error = e as Error
+    return NextResponse.json({ message: error?.message || 'Unexpected error' }, { status: 500 })
   }
 }

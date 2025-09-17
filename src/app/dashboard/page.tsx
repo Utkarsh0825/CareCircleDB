@@ -4,7 +4,6 @@ import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { 
   Clock, 
-  Calendar, 
   DollarSign, 
   Users, 
   FileText, 
@@ -52,13 +51,12 @@ interface CircleStats {
 }
 
 export default function DashboardPage() {
-  const [user, setUser] = useState<any>(null)
+  const [user, setUser] = useState<{ id: string; display_name: string; role: string; circle_id: string } | null>(null)
   const [latestUpdate, setLatestUpdate] = useState<PatientUpdate | null>(null)
   const [tasks, setTasks] = useState<Task[]>([])
   const [gifts, setGifts] = useState<Gift[]>([])
   const [stats, setStats] = useState<CircleStats>({ superstars: 0, updates: 0 })
   const [loading, setLoading] = useState(true)
-  const router = useRouter()
   const supabase = createClient()
 
   useEffect(() => {
@@ -166,7 +164,7 @@ export default function DashboardPage() {
         <div>
           <h1 className="text-3xl font-bold">Welcome back, {user?.display_name}</h1>
           <p className="text-muted-foreground">
-            Here's what's happening in your care circle today. As a Caregiver, you can claim tasks, read updates, and support the patient.
+            Here&apos;s what&apos;s happening in your care circle today. As a Caregiver, you can claim tasks, read updates, and support the patient.
           </p>
         </div>
         <Button variant="outline" asChild>

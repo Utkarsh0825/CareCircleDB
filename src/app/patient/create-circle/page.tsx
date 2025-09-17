@@ -51,8 +51,9 @@ export default function CreateCirclePage() {
       if (userError) throw userError
 
       router.push('/dashboard')
-    } catch (error: any) {
-      alert(error.message || 'Failed to create circle')
+    } catch (error: unknown) {
+      const err = error as Error
+      alert(err.message || 'Failed to create circle')
     } finally {
       setCreating(false)
     }

@@ -45,7 +45,7 @@ export default function JoinCirclePage() {
 
       // Redirect to sign up with invite code
       router.push(`/auth/signup?invite=${inviteCode}`)
-    } catch (err) {
+    } catch {
       setError("Something went wrong. Please try again.")
       setLoading(false)
     }
@@ -96,7 +96,7 @@ export default function JoinCirclePage() {
               )}
 
               <div className="text-sm text-muted-foreground">
-                As a Caregiver, you'll be able to claim tasks, read updates, and support the patient.
+                As a Caregiver, you&apos;ll be able to claim tasks, read updates, and support the patient.
               </div>
 
               <Button type="submit" className="w-full" disabled={loading}>

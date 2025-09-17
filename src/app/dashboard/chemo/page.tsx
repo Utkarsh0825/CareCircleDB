@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
 
 interface Treatment {
   id: string
@@ -16,7 +15,6 @@ interface Treatment {
 
 export default function ChemoPage() {
   const supabase = createClient()
-  const [circleId, setCircleId] = useState<string | null>(null)
   const [treatments, setTreatments] = useState<Treatment[]>([])
 
   useEffect(() => {

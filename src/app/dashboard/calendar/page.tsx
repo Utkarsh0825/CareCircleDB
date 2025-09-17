@@ -124,7 +124,7 @@ export default function CalendarPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
-            <CardTitle>Today's Tasks</CardTitle>
+            <CardTitle>Today&apos;s Tasks</CardTitle>
             <CardDescription>{format(date, 'EEEE, MMMM d')}</CardDescription>
           </CardHeader>
           <CardContent>

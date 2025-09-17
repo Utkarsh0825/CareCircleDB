@@ -40,7 +40,7 @@ export default function MoodPage() {
       await supabase.from('mood_entries').insert({
         circle_id: circleId,
         patient_id: user.id,
-        status: mood as any
+        status: mood as 'great' | 'good' | 'okay' | 'tough' | 'bad'
       })
       setSelectedMood(mood)
       // Trigger email if tough or bad

@@ -40,7 +40,7 @@ export default function UpdatesPage() {
     if (!circleId) return
     const channel = supabase.channel(`chat-${circleId}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, (payload) => {
-        const row = payload.new as any
+        const row = payload.new as { id: string; sender_id: string; message: string; created_at: string; circle_id: string }
         if (row.circle_id !== circleId) return
         setMessages((prev) => [...prev, { id: row.id, sender_id: row.sender_id, message: row.message, created_at: row.created_at }])
       })
