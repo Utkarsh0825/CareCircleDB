@@ -1,18 +1,26 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
 import { 
   Clock, 
   DollarSign, 
   Users, 
   FileText, 
-  ArrowLeft
+  ArrowLeft,
+  TrendingUp,
+  AlertCircle,
+  Copy,
+  Heart
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { createClient } from "@/lib/supabase/client"
 import { formatDate, getInitials } from "@/lib/utils"
 import { MOOD_STATUS } from "@/lib/constants"
+import { UserAvatar } from "@/components/user-avatar"
+import { PatientSymptomsView } from "@/components/patient-symptoms-view"
+import Link from "next/link"
 
 interface PatientUpdate {
   id: string
@@ -21,6 +29,7 @@ interface PatientUpdate {
   created_at: string
   patient: {
     display_name: string
+    avatar_url?: string
   }
 }
 
@@ -32,6 +41,7 @@ interface Task {
   end_time: string
   claimed_slots: number
   max_slots: number
+  location?: string
 }
 
 interface Gift {
@@ -46,16 +56,79 @@ interface Gift {
 interface CircleStats {
   superstars: number
   updates: number
+  invite_code: string
 }
 
+interface SymptomEntry {
+  id: string
+  entry_date: string
+  nausea: number | null
+  sleep: number | null
+  fatigue: number | null
+  mood: number | null
+  pain: number | null
+  energy: number | null
+  appetite: number | null
+  hair_loss: number | null
+  notes: string | null
+}
+
+const SYMPTOMS_CONFIG = [
+  { key: 'nausea', label: 'Nausea', emoji: '🤢', description: 'Feeling sick to your stomach' },
+  { key: 'fatigue', label: 'Fatigue', emoji: '😩', description: 'Feeling tired or exhausted' },
+  { key: 'pain', label: 'Pain', emoji: '🩹', description: 'Physical discomfort or aches' },
+  { key: 'appetite', label: 'Appetite', emoji: '🍽️', description: 'Desire to eat food' },
+  { key: 'sleep', label: 'Sleep', emoji: '😴', description: 'Quality of sleep last night' },
+  { key: 'mood', label: 'Mood', emoji: '😊', description: 'Overall emotional well-being' },
+  { key: 'energy', label: 'Energy', emoji: '⚡', description: 'Physical energy levels' },
+  { key: 'hair_loss', label: 'Hair Loss', emoji: '💇', description: 'Hair thinning or loss' }
+] as const
+
+const RATING_LABELS = [
+  'Very Mild/Very Good', 
+  'Mild/Good',
+  'Moderate/Fair',
+  'Severe/Poor',
+  'Very Severe/Very Poor'
+]
+
+const moodOptions = [
+  { value: 'great', emoji: '😊', label: 'Great' },
+  { value: 'good', emoji: '🙂', label: 'Good' },
+  { value: 'okay', emoji: '😐', label: 'Okay' },
+  { value: 'tough', emoji: '😔', label: 'Tough' },
+  { value: 'bad', emoji: '😢', label: 'Bad' }
+] as const
+
 export default function DashboardPage() {
-  const [user, setUser] = useState<{ id: string; display_name: string; role: string; circle_id: string } | null>(null)
+  const [user, setUser] = useState<{ id: string; display_name: string; role: string; circle_id: string; avatar_url?: string } | null>(null)
+  const [patient, setPatient] = useState<{ id: string; display_name: string; avatar_url?: string } | null>(null)
   const [latestUpdate, setLatestUpdate] = useState<PatientUpdate | null>(null)
   const [tasks, setTasks] = useState<Task[]>([])
   const [gifts, setGifts] = useState<Gift[]>([])
-  const [stats, setStats] = useState<CircleStats>({ superstars: 0, updates: 0 })
+  const [stats, setStats] = useState<CircleStats>({ superstars: 0, updates: 0, invite_code: "" })
   const [loading, setLoading] = useState(true)
+  const router = useRouter()
   const supabase = createClient()
+
+  // Patient-specific state
+  const [symptoms, setSymptoms] = useState({
+    nausea: 1,
+    fatigue: 1,
+    pain: 1,
+    appetite: 1,
+    sleep: 1,
+    mood: 1,
+    energy: 1,
+    hair_loss: 1
+  })
+  const [notes, setNotes] = useState("")
+  const [saving, setSaving] = useState(false)
+  const [isSaved, setIsSaved] = useState(false)
+  
+  // Mood check-in state
+  const [selectedMood, setSelectedMood] = useState<string | null>(null)
+  const [moodSubmitting, setMoodSubmitting] = useState(false)
 
   useEffect(() => {
     const fetchDashboardData = async () => {
@@ -74,17 +147,19 @@ export default function DashboardPage() {
 
         setUser(userProfile)
 
+        // No redirect needed - we'll show patient content conditionally
+
         // Get latest patient update
-        const { data: latestUpdateData } = await supabase
-          .from('patient_updates')
-          .select(`
-            id, message, mood_status, created_at,
-            patient:users!patient_updates_patient_id_fkey(display_name)
-          `)
-          .eq('circle_id', userProfile.circle_id)
-          .order('created_at', { ascending: false })
-          .limit(1)
-          .single()
+                    const { data: latestUpdateData } = await supabase
+                      .from('patient_updates')
+                      .select(`
+                        id, message, mood_status, created_at,
+                        patient:users!patient_updates_patient_id_fkey(display_name, avatar_url)
+                      `)
+                      .eq('circle_id', userProfile.circle_id)
+                      .order('created_at', { ascending: false })
+                      .limit(1)
+                      .single()
 
         if (latestUpdateData) {
           setLatestUpdate({
@@ -126,10 +201,11 @@ export default function DashboardPage() {
           })))
         }
 
-        // Get circle stats
+        // Get circle stats and invite code
         const [
           { count: superstarsCount },
-          { count: updatesCount }
+          { count: updatesCount },
+          { data: circleData }
         ] = await Promise.all([
           supabase
             .from('users')
@@ -139,13 +215,59 @@ export default function DashboardPage() {
           supabase
             .from('patient_updates')
             .select('*', { count: 'exact', head: true })
-            .eq('circle_id', userProfile.circle_id)
+            .eq('circle_id', userProfile.circle_id),
+          supabase
+            .from('circles')
+            .select('invite_code')
+            .eq('id', userProfile.circle_id)
+            .single()
         ])
 
         setStats({
           superstars: superstarsCount || 0,
-          updates: updatesCount || 0
+          updates: updatesCount || 0,
+          invite_code: circleData?.invite_code || ""
         })
+
+        // Get patient info for caregivers
+        if (userProfile.role === 'caregiver') {
+          const { data: patientData } = await supabase
+            .from('users')
+            .select('id, display_name, avatar_url')
+            .eq('circle_id', userProfile.circle_id)
+            .eq('role', 'patient')
+            .single()
+
+          if (patientData) {
+            setPatient(patientData)
+          }
+        }
+
+        // Get today's symptom entry for patients
+        if (userProfile.role === 'patient') {
+          const today = new Date().toISOString().split('T')[0]
+          const { data: todayEntry } = await supabase
+            .from('symptom_entries')
+            .select('*')
+            .eq('patient_id', authUser.id)
+            .eq('entry_date', today)
+            .single()
+
+          if (todayEntry) {
+            setSymptoms({
+              nausea: todayEntry.nausea || 1,
+              fatigue: todayEntry.fatigue || 1,
+              pain: todayEntry.pain || 1,
+              appetite: todayEntry.appetite || 1,
+              sleep: todayEntry.sleep || 1,
+              mood: todayEntry.mood || 1,
+              energy: todayEntry.energy || 1,
+              hair_loss: todayEntry.hair_loss || 1
+            })
+            setNotes(todayEntry.notes || "")
+            setIsSaved(true)
+          }
+        }
 
       } catch (error) {
         console.error('Error fetching dashboard data:', error)
@@ -156,6 +278,99 @@ export default function DashboardPage() {
 
     fetchDashboardData()
   }, [supabase])
+
+  const handleSymptomChange = (symptomKey: keyof typeof symptoms, value: number) => {
+    setSymptoms(prev => ({
+      ...prev,
+      [symptomKey]: value
+    }))
+    setIsSaved(false)
+  }
+
+  const saveSymptomEntry = async () => {
+    if (!user?.circle_id) return
+    setSaving(true)
+
+    try {
+      const today = new Date().toISOString().split('T')[0]
+      const entryData = {
+        circle_id: user.circle_id,
+        patient_id: user.id,
+        entry_date: today,
+        notes: notes.trim() || null,
+        ...symptoms
+      }
+
+      const { error } = await supabase
+        .from('symptom_entries')
+        .upsert(entryData, { 
+          onConflict: 'patient_id,entry_date',
+          ignoreDuplicates: false 
+        })
+
+      if (error) throw error
+
+      setIsSaved(true)
+      setTimeout(() => setIsSaved(false), 3000)
+    } catch (error) {
+      console.error('Error saving symptom entry:', error)
+      alert('Failed to save symptom entry')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const copyInviteCode = () => {
+    navigator.clipboard.writeText(stats.invite_code)
+    alert('Invite code copied to clipboard!')
+  }
+
+  const submitMood = async (mood: string) => {
+    if (!user?.circle_id) return
+    setMoodSubmitting(true)
+    try {
+      const { data: { user: authUser } } = await supabase.auth.getUser()
+      if (!authUser) return
+      
+      await supabase.from('mood_entries').insert({
+        circle_id: user.circle_id,
+        patient_id: authUser.id,
+        status: mood as 'great' | 'good' | 'okay' | 'tough' | 'bad'
+      })
+      
+      setSelectedMood(mood)
+      
+      // Trigger email if tough or bad
+      if (mood === 'tough' || mood === 'bad') {
+        await fetch('/api/notifications/bad-day', { 
+          method: 'POST', 
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mood }) 
+        })
+      }
+    } catch (error) {
+      console.error('Error submitting mood:', error)
+      alert('Failed to submit mood')
+    } finally {
+      setMoodSubmitting(false)
+    }
+  }
+
+  const getSymptomColor = (value: number) => {
+    if (value === 1) return 'bg-green-100 border-green-200'
+    if (value <= 2) return 'bg-green-100 border-green-200'
+    if (value <= 3) return 'bg-yellow-100 border-yellow-200'
+    if (value <= 4) return 'bg-orange-100 border-orange-200'
+    return 'bg-red-100 border-red-200'
+  }
+
+  const getSymptomTextColor = (value: number) => {
+    if (value === 1) return 'text-green-700'
+    if (value <= 2) return 'text-green-700'
+    if (value <= 3) return 'text-yellow-700'
+    if (value <= 4) return 'text-orange-700'
+    return 'text-red-700'
+  }
 
   if (loading) {
     return (
@@ -169,103 +384,270 @@ export default function DashboardPage() {
   }
 
   const unclaimedTasks = tasks.filter(task => task.claimed_slots < task.max_slots)
+  const totalGifts = gifts.reduce((sum, gift) => sum + gift.amount, 0)
+  const isPatient = user?.role === 'patient'
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Welcome back, {user?.display_name}</h1>
+          <h1 className="text-2xl font-bold mb-2">Welcome back, {user?.display_name}</h1>
           <p className="text-muted-foreground">
-            Here&apos;s what&apos;s happening in your care circle today. As a Caregiver, you can claim tasks, read updates, and support the patient.
+            {isPatient 
+              ? "Here's what's happening in your care circle today. As a Patient, you can create tasks, post updates, and manage your support circle."
+              : "Here's what's happening in your care circle today. As a Caregiver, you can claim tasks, read updates, and support the patient."
+            }
           </p>
         </div>
-        <Button variant="outline" asChild>
-          <a href="/dashboard">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Home
-          </a>
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/">← Back to Home</Link>
+          </Button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Main Content */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Latest Update */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center">
-                <FileText className="mr-2 h-5 w-5" />
-                Latest Update
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {latestUpdate ? (
-                <div className="space-y-3">
-                  <div className="flex items-center space-x-2">
-                    <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
-                      <span className="text-sm font-medium">
-                        {getInitials(latestUpdate.patient.display_name)}
-                      </span>
+                  <div className="lg:col-span-2 space-y-6">
+                      {/* Mood Check-in - Only for Patients */}
+                      {isPatient && (
+                        <Card className="border-border/50">
+                          <CardHeader>
+                            <CardTitle className="flex items-center gap-2">
+                              <Heart className="h-5 w-5" />
+                              How are you feeling today?
+                            </CardTitle>
+                            <CardDescription>
+                              Your caregivers will be notified if you select Tough or Bad
+                            </CardDescription>
+                          </CardHeader>
+                          <CardContent>
+                            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 sm:gap-4">
+                              {moodOptions.map(option => (
+                                <Button
+                                  key={option.value}
+                                  variant={selectedMood === option.value ? "default" : "outline"}
+                                  className="h-20 flex-col gap-2"
+                                  onClick={() => submitMood(option.value)}
+                                  disabled={moodSubmitting}
+                                >
+                                  <span className="text-2xl">{option.emoji}</span>
+                                  <span className="text-sm">{option.label}</span>
+                                </Button>
+                              ))}
+                            </div>
+                            {selectedMood && (
+                              <div className="mt-4 text-center text-sm text-muted-foreground">
+                                Thank you for sharing. Your caregivers have been notified.
+                              </div>
+                            )}
+                          </CardContent>
+                        </Card>
+                      )}
+
+                      {/* Daily Symptom Tracker - Only for Patients */}
+                      {isPatient && (
+            <Card className="border-border/50 mt-8">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <TrendingUp className="h-5 w-5" />
+                  Daily Symptom Tracker
+                </CardTitle>
+                <CardDescription>
+                  Track common chemo side effects and symptoms daily
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {/* Symptoms Grid */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                  {SYMPTOMS_CONFIG.map((symptom) => (
+                    <div key={symptom.key} className="space-y-2">
+                      <div className="text-center">
+                        <div className="text-2xl mb-1">{symptom.emoji}</div>
+                        <div className="font-medium text-sm">{symptom.label}</div>
+                        <div className="text-xs text-muted-foreground">{symptom.description}</div>
+                      </div>
+                      
+                      {/* Rating buttons */}
+                      <div className="flex justify-center">
+                        <div className="flex gap-1">
+                          {[1, 2, 3, 4, 5].map((rating) => (
+                            <button
+                              key={rating}
+                              onClick={() => handleSymptomChange(symptom.key, rating)}
+                              className={`
+                                w-6 h-6 rounded-full border-2 text-xs font-medium transition-all
+                                ${symptoms[symptom.key] === rating 
+                                  ? `${getSymptomColor(rating)} ${getSymptomTextColor(rating)} border-current` 
+                                  : 'bg-white border-gray-200 text-gray-400 hover:border-gray-300'
+                                }
+                              `}
+                              title={`${rating} - ${RATING_LABELS[rating - 1]}`}
+                            >
+                              {rating}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     </div>
-                    <div>
-                      <p className="font-medium">{latestUpdate.patient.display_name}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {formatDate(latestUpdate.created_at)}
+                  ))}
+                </div>
+
+                {/* Notes section */}
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Notes (Optional)</label>
+                  <textarea
+                    placeholder="How are you feeling today? Any additional details about your symptoms..."
+                    value={notes}
+                    onChange={(e) => {
+                      setNotes(e.target.value)
+                      setIsSaved(false)
+                    }}
+                    className="min-h-[80px] w-full p-3 border rounded-md resize-none"
+                  />
+                  <p className="text-xs text-muted-foreground">Not saved yet</p>
+                </div>
+
+                {/* Tip */}
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="h-4 w-4 text-blue-600 mt-0.5 flex-shrink-0" />
+                    <div className="text-sm">
+                      <p className="font-medium text-blue-900">Tip:</p>
+                      <p className="text-blue-700">
+                        Track symptoms daily to help your care team understand patterns and adjust treatment accordingly.
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center space-x-2">
-                    <span className="text-2xl">
-                      {MOOD_STATUS[latestUpdate.mood_status]?.emoji}
-                    </span>
-                    <span className="text-sm text-muted-foreground">
-                      {MOOD_STATUS[latestUpdate.mood_status]?.label}
-                    </span>
-                  </div>
-                  <p className="text-sm">{latestUpdate.message}</p>
                 </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">No updates yet</p>
-              )}
-            </CardContent>
-          </Card>
 
-          {/* Today's Tasks */}
-          <Card>
+                {/* Save button */}
+                <div className="flex items-center justify-between pt-4 border-t">
+                  <div className="text-sm text-muted-foreground">
+                    {isSaved ? 'Saved!' : 'Not saved yet'}
+                  </div>
+                  
+                  <Button 
+                    onClick={saveSymptomEntry}
+                    disabled={saving}
+                    className="flex items-center gap-2"
+                  >
+                    {saving ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                        Saving...
+                      </>
+                    ) : isSaved ? (
+                      <>
+                        ✓ Saved!
+                      </>
+                    ) : (
+                      <>
+                        Save Today's Entry
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+                      )}
+
+                      {/* Patient Symptoms View - Only for Caregivers */}
+                      {!isPatient && patient && (
+                        <PatientSymptomsView
+                          circleId={user.circle_id}
+                          patientUserId={patient.id}
+                          patientName={patient.display_name}
+                        />
+                      )}
+
+                      {/* Latest Update - Only for Caregivers */}
+                      {!isPatient && latestUpdate && (
+            <Card id="warrior-updates">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <FileText className="h-5 w-5" />
+                  Latest Update
+                </CardTitle>
+                <CardDescription>
+                  Most recent post from {latestUpdate.patient.display_name}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                            <div className="flex gap-3 p-4 bg-muted/30 rounded-lg">
+                              <UserAvatar
+                                avatarUrl={latestUpdate.patient.avatar_url}
+                                displayName={latestUpdate.patient.display_name}
+                                size="md"
+                              />
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="font-medium">{latestUpdate.patient.display_name}</span>
+                      <span className="text-2xl">
+                        {MOOD_STATUS[latestUpdate.mood_status]?.emoji}
+                      </span>
+                      <span className="text-sm text-muted-foreground">
+                        {formatDate(latestUpdate.created_at)}
+                      </span>
+                    </div>
+                    <p className="text-sm text-foreground">
+                      {latestUpdate.message}
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* What's Needed Now */}
+          <Card id="whats-needed-section">
             <CardHeader>
-              <CardTitle className="flex items-center">
-                <Clock className="mr-2 h-5 w-5" />
-                Today&apos;s Tasks
+              <CardTitle className="flex items-center gap-2">
+                <Clock className="h-5 w-5" />
+                What&apos;s Needed Now
               </CardTitle>
               <CardDescription>
-                {unclaimedTasks.length} tasks need attention
+                Unclaimed tasks for today and tomorrow
               </CardDescription>
             </CardHeader>
             <CardContent>
               {unclaimedTasks.length > 0 ? (
-                <div className="space-y-2">
-                  {unclaimedTasks.slice(0, 3).map(task => (
-                    <div key={task.id} className="flex items-center justify-between p-3 border rounded-lg">
-                      <div>
-                        <p className="font-medium">{task.title}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {task.start_time} - {task.end_time}
-                        </p>
+                <div className={`space-y-3 ${unclaimedTasks.length > 4 ? 'max-h-96 overflow-y-auto pr-2' : ''}`}>
+                  {unclaimedTasks.map((task) => {
+                    const availableSlots = task.max_slots - task.claimed_slots
+                    
+                    return (
+                      <div key={task.id} className="flex items-center justify-between p-3 border rounded-lg">
+                        <div className="flex-1">
+                          <h4 className="font-medium">{task.title}</h4>
+                          <p className="text-sm text-muted-foreground">
+                            {task.task_date === new Date().toISOString().split('T')[0] ? 'Today' : 'Tomorrow'} • {task.start_time} • {task.location}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {availableSlots} slot{availableSlots !== 1 ? 's' : ''} available
+                          </p>
+                        </div>
+                        <Button size="sm" asChild>
+                          <Link href={`/dashboard/calendar?date=${task.task_date}`}>
+                            Claim
+                          </Link>
+                        </Button>
                       </div>
-                      <Button size="sm" variant="outline">
-                        Claim
-                      </Button>
-                    </div>
-                  ))}
-                  {unclaimedTasks.length > 3 && (
-                    <p className="text-sm text-muted-foreground text-center">
-                      +{unclaimedTasks.length - 3} more tasks
-                    </p>
-                  )}
+                    )
+                  })}
                 </div>
               ) : (
-                <p className="text-sm text-muted-foreground">No tasks for today</p>
+                <div className="text-center py-8">
+                  <Clock className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                  <h3 className="text-lg font-medium mb-2">No tasks need claiming</h3>
+                  <p className="text-muted-foreground mb-4">
+                    All tasks are covered for now. Great job, team!
+                  </p>
+                  <Button asChild>
+                    <Link href="/dashboard/calendar">View Calendar</Link>
+                  </Button>
+                </div>
               )}
             </CardContent>
           </Card>
@@ -273,54 +655,76 @@ export default function DashboardPage() {
 
         {/* Sidebar */}
         <div className="space-y-6">
-          {/* Stats */}
-          <Card>
+          {/* Gifts Summary */}
+          <Card id="gifts-summary">
             <CardHeader>
-              <CardTitle>Circle Stats</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <DollarSign className="h-5 w-5" />
+                $$ Gifts
+              </CardTitle>
+              <CardDescription>Support received</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2">
-                  <Users className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm">Superstars</span>
+              <div className="text-center">
+                <div className="text-2xl font-bold">
+                  ${(totalGifts / 100).toFixed(2)}
                 </div>
-                <span className="font-medium">{stats.superstars}</span>
+                <p className="text-sm text-muted-foreground">Total raised</p>
               </div>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2">
-                  <FileText className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm">Updates</span>
-                </div>
-                <span className="font-medium">{stats.updates}</span>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Recent Gifts */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center">
-                <DollarSign className="mr-2 h-5 w-5" />
-                Recent Gifts
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {gifts.length > 0 ? (
+              
+              {gifts.length > 0 && (
                 <div className="space-y-2">
-                  {gifts.map(gift => (
-                    <div key={gift.id} className="flex items-center justify-between">
-                      <div>
-                        <p className="text-sm font-medium">{gift.sender.display_name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {formatDate(gift.created_at)}
-                        </p>
-                      </div>
-                      <span className="text-sm font-medium">${gift.amount}</span>
+                  <h4 className="text-sm font-medium">Recent gifts:</h4>
+                  {gifts.map((gift) => (
+                    <div key={gift.id} className="flex justify-between text-sm">
+                      <span>{gift.sender?.display_name || 'Anonymous'}</span>
+                      <span>${(gift.amount / 100).toFixed(2)}</span>
                     </div>
                   ))}
                 </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">No gifts yet</p>
+              )}
+              
+              <Button asChild variant="outline" className="w-full">
+                <Link href="/donate">View Gifts</Link>
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* Circle Info */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Users className="h-5 w-5" />
+                Circle Info
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">Superstars</span>
+                <span className="font-medium">{stats.superstars}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">Updates</span>
+                <span className="font-medium">{stats.updates}</span>
+              </div>
+
+              {isPatient && (
+                <div className="pt-2 border-t border-border">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-medium">Invite Code</span>
+                    <Button 
+                      variant="ghost" 
+                      size="sm"
+                      onClick={copyInviteCode}
+                    >
+                      <Copy className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <div className="bg-muted p-2 rounded text-center font-mono text-lg tracking-widest">
+                    {stats.invite_code}
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">Share this code with family and friends</p>
+                </div>
               )}
             </CardContent>
           </Card>

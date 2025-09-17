@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { Inter } from "next/font/google"
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
+import { ColorThemeProvider } from "@/components/color-theme-provider"
 
 const inter = Inter({ subsets: ["latin"] })
 
@@ -17,6 +18,25 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                try {
+                  const savedTheme = localStorage.getItem('carecircle-color-scheme') || 'forest-serenity';
+                  const themeClasses = ['theme-forest-serenity', 'theme-warm-sunset', 'theme-ocean-calm', 'theme-lavender-dreams', 'theme-rose-garden', 'theme-golden-hour'];
+                  themeClasses.forEach(cls => document.documentElement.classList.remove(cls));
+                  document.documentElement.classList.add('theme-' + savedTheme);
+                } catch (e) {
+                  // Fallback to default theme
+                  document.documentElement.classList.add('theme-forest-serenity');
+                }
+              })();
+            `,
+          }}
+        />
+      </head>
       <body className={inter.className} suppressHydrationWarning>
         <ThemeProvider
           attribute="class"
@@ -24,7 +44,9 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          {children}
+          <ColorThemeProvider>
+            {children}
+          </ColorThemeProvider>
         </ThemeProvider>
       </body>
     </html>

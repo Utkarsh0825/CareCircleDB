@@ -9,7 +9,7 @@ import {
   Users, 
   Settings,
   Heart,
-  Smile
+  DollarSign
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -17,7 +17,7 @@ const navigation = [
   { name: "Home", href: "/dashboard", icon: Home },
   { name: "Calendar", href: "/dashboard/calendar", icon: Calendar },
   { name: "Updates", href: "/dashboard/updates", icon: MessageSquare },
-  { name: "Mood", href: "/dashboard/mood", icon: Smile },
+  { name: "Gifts", href: "/dashboard/gifts", icon: DollarSign },
   { name: "Superstars", href: "/dashboard/superstars", icon: Users },
   { name: "Settings", href: "/dashboard/settings", icon: Settings },
 ]
@@ -30,7 +30,7 @@ export function Sidebar({ className }: SidebarProps) {
   const pathname = usePathname()
 
   return (
-    <div className={cn("flex h-full w-64 flex-col bg-card border-r", className)}>
+    <div className={cn("hidden md:flex h-full w-64 flex-col bg-card border-r", className)}>
       <div className="flex h-16 items-center px-6 border-b">
         <Heart className="h-6 w-6 text-primary mr-2" />
         <span className="text-lg font-semibold">Care Circle</span>
