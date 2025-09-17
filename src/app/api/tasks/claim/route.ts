@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/admin"
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient()
+    const supabase = createClient()
     const { data: { user }, error: userErr } = await supabase.auth.getUser()
     if (userErr || !user) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 })
@@ -15,7 +16,8 @@ export async function POST(request: Request) {
     }
 
     // Ensure user belongs to the task's circle and there is an available slot
-    const { data: task, error: taskErr } = await supabase
+    const adminSupabase = createAdminClient()
+    const { data: task, error: taskErr } = await adminSupabase
       .from('tasks')
       .select('id, circle_id, max_slots, claimed_slots')
       .eq('id', body.task_id)
@@ -25,7 +27,7 @@ export async function POST(request: Request) {
     }
 
     // Fetch user's circle
-    const { data: profile, error: profErr } = await supabase
+    const { data: profile, error: profErr } = await adminSupabase
       .from('users')
       .select('id, circle_id')
       .eq('id', user.id)
@@ -39,12 +41,22 @@ export async function POST(request: Request) {
     }
 
     // First-come-first-served: rely on RLS and a unique insert within a transaction-like flow
-    const { error: insertErr } = await supabase
+    const { error: insertErr } = await adminSupabase
       .from('task_claims')
       .insert({ task_id: task.id, claimed_by: user.id })
 
     if (insertErr) {
       return NextResponse.json({ message: insertErr.message }, { status: 400 })
+    }
+
+    // Update task claimed_slots
+    const { error: updateErr } = await adminSupabase
+      .from('tasks')
+      .update({ claimed_slots: task.claimed_slots + 1 })
+      .eq('id', task.id)
+
+    if (updateErr) {
+      return NextResponse.json({ message: updateErr.message }, { status: 400 })
     }
 
     return NextResponse.json({ ok: true })

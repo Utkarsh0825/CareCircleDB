@@ -544,7 +544,7 @@ export default function DashboardPage() {
                       </>
                     ) : (
                       <>
-                        Save Today's Entry
+                        Save Today&apos;s Entry
                       </>
                     )}
                   </Button>
@@ -554,7 +554,7 @@ export default function DashboardPage() {
                       )}
 
                       {/* Patient Symptoms View - Only for Caregivers */}
-                      {!isPatient && patient && (
+                      {!isPatient && patient && user && (
                         <PatientSymptomsView
                           circleId={user.circle_id}
                           patientUserId={patient.id}

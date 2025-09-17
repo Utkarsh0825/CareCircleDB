@@ -202,7 +202,7 @@ export default function PostPage() {
               {/* Post Type */}
               <div className="space-y-3">
                 <Label>Post Type</Label>
-                <RadioGroup value={postType} onValueChange={(value) => setPostType(value as any)}>
+                  <RadioGroup value={postType} onValueChange={(value) => setPostType(value as 'update' | 'gratitude' | 'request')}>
                   {POST_TYPES.map((type) => (
                     <div key={type.value} className="flex items-center space-x-2">
                       <RadioGroupItem value={type.value} id={type.value} />
@@ -221,7 +221,7 @@ export default function PostPage() {
               {postType === 'update' && (
                 <div className="space-y-3">
                   <Label>How are you feeling?</Label>
-                  <RadioGroup value={mood} onValueChange={(value) => setMood(value as any)}>
+                  <RadioGroup value={mood} onValueChange={(value) => setMood(value as 'great' | 'good' | 'okay' | 'tough' | 'bad')}>
                     <div className="grid grid-cols-5 gap-2">
                       {MOOD_OPTIONS.map((moodOption) => (
                         <div key={moodOption.value} className="flex flex-col items-center space-y-1">

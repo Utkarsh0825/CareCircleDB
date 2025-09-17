@@ -14,7 +14,14 @@ import Link from 'next/link'
 
 export default function SuperstarsPage() {
   const [user, setUser] = useState<{ id: string; display_name: string; role: string; circle_id: string } | null>(null)
-  const [members, setMembers] = useState<any[]>([])
+  const [members, setMembers] = useState<Array<{
+    id: string
+    display_name: string
+    email: string
+    role: string
+    avatar_url?: string
+    created_at: string
+  }>>([])
   const [inviteCode, setInviteCode] = useState('')
   const [showInviteDialog, setShowInviteDialog] = useState(false)
   const [newMemberEmail, setNewMemberEmail] = useState('')

@@ -16,7 +16,17 @@ import { AvatarSelector } from '@/components/avatar-selector'
 import Link from 'next/link'
 
 export default function SettingsPage() {
-  const [user, setUser] = useState<{ id: string; display_name: string; role: string; circle_id: string; email_opt_in: boolean; avatar_url?: string; email?: string; zelle_id?: string; zelle_qr_code_url?: string } | null>(null)
+  const [user, setUser] = useState<{ 
+    id: string
+    display_name: string
+    role: string
+    circle_id: string
+    email_opt_in: boolean
+    avatar_url?: string
+    email?: string
+    zelle_id?: string
+    zelle_qr_code_url?: string
+  } | null>(null)
   const [userName, setUserName] = useState('')
   const [emailNotifications, setEmailNotifications] = useState(true)
   const [avatarUrl, setAvatarUrl] = useState('')
@@ -30,7 +40,7 @@ export default function SettingsPage() {
   const supabase = createClient()
 
   const handleColorSchemeChange = (scheme: string) => {
-    setColorTheme(scheme as any)
+    setColorTheme(scheme as 'forest-serenity' | 'warm-sunset' | 'ocean-calm' | 'lavender-dreams' | 'rose-garden' | 'golden-hour')
   }
 
   useEffect(() => {

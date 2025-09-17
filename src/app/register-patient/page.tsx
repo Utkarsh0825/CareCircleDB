@@ -119,9 +119,9 @@ export default function RegisterPatientPage() {
           router.push('/patient/create-circle')
         }, 2000)
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Registration error:', error)
-      setError(error.message || 'Failed to create account. Please try again.')
+      setError((error as Error).message || 'Failed to create account. Please try again.')
     } finally {
       setIsLoading(false)
     }
@@ -135,7 +135,7 @@ export default function RegisterPatientPage() {
             <CheckCircle className="h-12 w-12 mx-auto text-green-500 mb-4" />
             <h2 className="text-xl font-semibold mb-2">Account Created Successfully!</h2>
             <p className="text-muted-foreground mb-4">
-              Your patient account has been created. You'll be redirected to set up your care circle.
+              Your patient account has been created. You&apos;ll be redirected to set up your care circle.
             </p>
             <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary mx-auto"></div>
           </CardContent>
@@ -285,7 +285,7 @@ export default function RegisterPatientPage() {
             <ul className="text-sm text-muted-foreground space-y-1">
               <li>• Your patient account will be created</li>
               <li>• A unique care circle will be set up for you</li>
-              <li>• You'll receive an 8-digit invite code to share</li>
+              <li>• You&apos;ll receive an 8-digit invite code to share</li>
               <li>• Caregivers can join using your invite code</li>
             </ul>
           </CardContent>

@@ -29,7 +29,7 @@ export function Header({ user, onSignOut }: HeaderProps) {
               <>
                 <span className="text-lg text-muted-foreground hidden sm:inline">•</span>
                 <span className="text-lg text-muted-foreground hidden sm:inline">
-                  {user.display_name}'s Care Circle
+                        {user.display_name}&apos;s Care Circle
                 </span>
               </>
             )}

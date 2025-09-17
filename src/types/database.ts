@@ -91,6 +91,7 @@ export interface Database {
           end_time: string
           frequency: 'daily' | 'weekly' | 'monthly' | 'once'
           location: string
+          category: 'meal' | 'delivery' | 'laundry' | 'ride' | 'visit' | 'meds' | 'other'
           max_slots: number
           claimed_slots: number
           status: 'active' | 'completed' | 'cancelled'
@@ -108,6 +109,7 @@ export interface Database {
           end_time: string
           frequency?: 'daily' | 'weekly' | 'monthly' | 'once'
           location: string
+          category?: 'meal' | 'delivery' | 'laundry' | 'ride' | 'visit' | 'meds' | 'other'
           max_slots?: number
           claimed_slots?: number
           status?: 'active' | 'completed' | 'cancelled'
@@ -125,6 +127,7 @@ export interface Database {
           end_time?: string
           frequency?: 'daily' | 'weekly' | 'monthly' | 'once'
           location?: string
+          category?: 'meal' | 'delivery' | 'laundry' | 'ride' | 'visit' | 'meds' | 'other'
           max_slots?: number
           claimed_slots?: number
           status?: 'active' | 'completed' | 'cancelled'

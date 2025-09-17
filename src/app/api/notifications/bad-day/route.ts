@@ -4,9 +4,9 @@ import { createAdminClient } from "@/lib/supabase/admin"
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient()
+    const supabase = createClient()
     const { data: { user }, error: userErr } = await supabase.auth.getUser()
-    if (userErr || !user) {
+    if (userErr || !user || !user.id) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 })
     }
 
@@ -16,7 +16,8 @@ export async function POST(request: Request) {
     }
 
     // Get patient's circle and caregivers
-    const { data: profile } = await supabase
+    const adminSupabase = createAdminClient()
+    const { data: profile } = await adminSupabase
       .from('users')
       .select('circle_id, display_name')
       .eq('id', user.id)
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: "No circle found" }, { status: 404 })
     }
 
-    const { data: caregivers } = await supabase
+    const { data: caregivers } = await adminSupabase
       .from('users')
       .select('id, email, display_name')
       .eq('circle_id', profile.circle_id)
@@ -38,7 +39,6 @@ export async function POST(request: Request) {
     }
 
     // Create email notifications for each caregiver using admin client
-    const adminSupabase = createAdminClient()
     const notifications = caregivers.map(caregiver => ({
       user_id: caregiver.id,
       notification_type: 'bad_day_alert' as const,

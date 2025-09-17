@@ -144,11 +144,8 @@ export default function MembersPage() {
           <CardContent>
             <div className="flex items-center space-x-4">
               <UserAvatar
-                user={{
-                  id: patient.id,
-                  display_name: patient.display_name,
-                  avatar_url: patient.avatar_url
-                }}
+                avatarUrl={patient.avatar_url}
+                displayName={patient.display_name}
                 size="lg"
               />
               <div className="flex-1">
@@ -185,11 +182,8 @@ export default function MembersPage() {
               {caregivers.map((caregiver) => (
                 <div key={caregiver.id} className="flex items-center space-x-4 p-4 border rounded-lg">
                   <UserAvatar
-                    user={{
-                      id: caregiver.id,
-                      display_name: caregiver.display_name,
-                      avatar_url: caregiver.avatar_url
-                    }}
+                    avatarUrl={caregiver.avatar_url}
+                    displayName={caregiver.display_name}
                     size="md"
                   />
                   <div className="flex-1">

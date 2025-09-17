@@ -19,10 +19,21 @@ const GIFT_AMOUNTS = [
   { value: 25000, label: '$250' },
 ]
 
+interface Gift {
+  id: string
+  amount: number
+  created_at: string
+  sender_id: string
+  circle_id: string
+  sender?: {
+    display_name: string
+  }
+}
+
 export default function GiftPage() {
   const [user, setUser] = useState<{ id: string; display_name: string; role: string; circle_id: string; email?: string } | null>(null)
   const [patient, setPatient] = useState<{ id: string; display_name: string; zelle_id?: string; zelle_qr_code_url?: string } | null>(null)
-  const [gifts, setGifts] = useState<any[]>([])
+  const [gifts, setGifts] = useState<Gift[]>([])
   const [selectedAmount, setSelectedAmount] = useState<number>(5000)
   const [customAmount, setCustomAmount] = useState('')
   const [isProcessing, setIsProcessing] = useState(false)

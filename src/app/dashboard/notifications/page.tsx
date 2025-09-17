@@ -217,7 +217,7 @@ export default function NotificationsPage() {
                   Task Reminders
                 </Label>
                 <p className="text-sm text-muted-foreground">
-                  Reminders for tasks you've claimed
+                  Reminders for tasks you&apos;ve claimed
                 </p>
               </div>
               <Switch

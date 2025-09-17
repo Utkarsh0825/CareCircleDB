@@ -117,7 +117,13 @@ export function PatientSymptomsView({ circleId, patientUserId, patientName }: Pa
     
     const latest = entries[0]
     const previous = entries[1]
-    const worsening = []
+    const worsening: Array<{
+      increase: number
+      current: number
+      key: string
+      label: string
+      icon: string
+    }> = []
 
     SYMPTOMS.forEach(symptom => {
       const latestValue = latest[symptom.key] || 1
@@ -140,7 +146,7 @@ export function PatientSymptomsView({ circleId, patientUserId, patientName }: Pa
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <TrendingUp className="h-5 w-5" />
-            {patientName}'s Symptoms
+            {patientName}&apos;s Symptoms
           </CardTitle>
           <CardDescription>
             Loading symptom data...
@@ -162,10 +168,10 @@ export function PatientSymptomsView({ circleId, patientUserId, patientName }: Pa
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <TrendingUp className="h-5 w-5" />
-            {patientName}'s Symptoms
+            {patientName}&apos;s Symptoms
           </CardTitle>
           <CardDescription>
-            Track {patientName}'s daily symptoms and well-being
+            Track {patientName}&apos;s daily symptoms and well-being
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -173,7 +179,7 @@ export function PatientSymptomsView({ circleId, patientUserId, patientName }: Pa
             <TrendingUp className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
             <h3 className="text-lg font-medium mb-2">No symptom entries yet</h3>
             <p className="text-muted-foreground">
-              {patientName} hasn't logged any symptoms yet. Encourage them to start tracking!
+              {patientName} hasn&apos;t logged any symptoms yet. Encourage them to start tracking!
             </p>
           </div>
         </CardContent>
@@ -189,10 +195,10 @@ export function PatientSymptomsView({ circleId, patientUserId, patientName }: Pa
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <TrendingUp className="h-5 w-5" />
-          {patientName}'s Symptoms
+          {patientName}&apos;s Symptoms
         </CardTitle>
         <CardDescription>
-          Track {patientName}'s daily symptoms and well-being
+          Track {patientName}&apos;s daily symptoms and well-being
         </CardDescription>
       </CardHeader>
       <CardContent>

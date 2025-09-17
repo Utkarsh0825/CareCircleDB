@@ -118,7 +118,7 @@ export default function MoodTrackerPage() {
         // Update local state
         setMoodEntries(prev => prev.map(entry => 
           entry.id === existingEntry.id 
-            ? { ...entry, mood: selectedMood, notes: notes.trim() || null }
+            ? { ...entry, mood: selectedMood, notes: notes.trim() || undefined }
             : entry
         ))
       } else {
@@ -139,7 +139,7 @@ export default function MoodTrackerPage() {
         const newEntry: MoodEntry = {
           id: Date.now().toString(), // Temporary ID
           mood: selectedMood,
-          notes: notes.trim() || null,
+          notes: notes.trim() || undefined,
           entry_date: today,
           created_at: new Date().toISOString()
         }
@@ -293,7 +293,7 @@ export default function MoodTrackerPage() {
                 {/* Mood Selection */}
                 <div className="space-y-3">
                   <Label>Select your mood</Label>
-                  <RadioGroup value={selectedMood} onValueChange={(value) => setSelectedMood(value as any)}>
+                  <RadioGroup value={selectedMood} onValueChange={(value) => setSelectedMood(value as 'great' | 'good' | 'okay' | 'tough' | 'bad')}>
                     <div className="grid grid-cols-5 gap-2">
                       {MOOD_OPTIONS.map((mood) => (
                         <div key={mood.value} className="flex flex-col items-center space-y-1">

@@ -259,7 +259,7 @@ export default function TaskDetailsPage() {
             <AlertCircle className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
             <h2 className="text-lg font-semibold mb-2">Task Not Found</h2>
             <p className="text-muted-foreground mb-4">
-              This task doesn't exist or you don't have access to it.
+              This task doesn&apos;t exist or you don&apos;t have access to it.
             </p>
             <Button asChild>
               <Link href="/dashboard/calendar">Back to Calendar</Link>

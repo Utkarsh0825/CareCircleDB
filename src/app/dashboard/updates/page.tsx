@@ -32,8 +32,20 @@ interface ChemoTreatment {
   cycle_length_days: number
   total_cycles: number
   current_cycle: number
-  treatment_dates: any
+  treatment_dates: string[]
   status: string
+}
+
+interface PatientUpdate {
+  id: string
+  circle_id: string
+  patient_id: string
+  message: string
+  mood_status: string
+  created_at: string
+  patient?: {
+    display_name: string
+  }
 }
 
 export default function UpdatesPage() {
@@ -46,7 +58,7 @@ export default function UpdatesPage() {
   const [isSubmittingChat, setIsSubmittingChat] = useState(false)
   
   // Patient update state
-  const [updates, setUpdates] = useState<any[]>([])
+  const [updates, setUpdates] = useState<PatientUpdate[]>([])
   const [content, setContent] = useState('')
   const [mood, setMood] = useState<'GOOD' | 'OKAY' | 'BAD'>('OKAY')
   const [isSubmitting, setIsSubmitting] = useState(false)

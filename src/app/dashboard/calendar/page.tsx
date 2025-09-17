@@ -20,9 +20,37 @@ const TASK_CATEGORIES = [
   'meal', 'delivery', 'laundry', 'ride', 'visit', 'meds', 'other'
 ]
 
+type TaskWithCategory = {
+  id: string
+  title: string
+  description?: string
+  task_date: string
+  start_time?: string
+  end_time?: string
+  location?: string
+  category?: string
+  max_slots: number
+  claimed_slots: number
+  status: string
+  created_at: string
+  updated_at: string
+  task_claims?: Array<{
+    id: string
+    claimed_by: string
+    claimed_at: string
+    status: string
+    notes?: string
+    users?: {
+      id: string
+      display_name: string
+      avatar_url?: string
+    }
+  }>
+}
+
 export default function CalendarPage() {
   const [user, setUser] = useState<{ id: string; display_name: string; role: string; circle_id: string } | null>(null)
-  const [tasks, setTasks] = useState<any[]>([])
+  const [tasks, setTasks] = useState<TaskWithCategory[]>([])
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0])
   const [showNewTaskDialog, setShowNewTaskDialog] = useState(false)
   const [calendarView, setCalendarView] = useState<'week' | 'month' | 'year'>('week')
@@ -272,7 +300,7 @@ export default function CalendarPage() {
   }
 
   const isTaskClaimed = (taskId: string) => {
-    return tasks.find(t => t.id === taskId)?.task_claims?.some((claim: any) => claim.user_id === user?.id) || false
+    return tasks.find(t => t.id === taskId)?.task_claims?.some((claim) => claim.claimed_by === user?.id) || false
   }
 
   const getAvailableSlots = (taskId: string) => {
@@ -679,7 +707,7 @@ export default function CalendarPage() {
                       <CardHeader className="pb-3">
                         <div className="flex items-start justify-between">
                           <div className="flex items-center gap-2">
-                            <span className="text-2xl">{getCategoryIcon(task.category)}</span>
+                            <span className="text-2xl">{getCategoryIcon((task as TaskWithCategory).category || 'other')}</span>
                             <div>
                               <CardTitle className="text-lg">{task.title}</CardTitle>
                               <CardDescription className="flex items-center gap-2">
@@ -785,7 +813,7 @@ export default function CalendarPage() {
                       <CardHeader className="pb-3">
                         <div className="flex items-start justify-between">
                           <div className="flex items-center gap-2">
-                            <span className="text-2xl">{getCategoryIcon(task.category)}</span>
+                            <span className="text-2xl">{getCategoryIcon((task as TaskWithCategory).category || 'other')}</span>
                             <div>
                               <CardTitle className="text-lg">{task.title}</CardTitle>
                               <CardDescription className="flex items-center gap-2">
