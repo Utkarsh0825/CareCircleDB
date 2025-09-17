@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Heart, ArrowLeft, Users } from "lucide-react"
@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/client"
 
 export const dynamic = 'force-dynamic'
 
-export default function SignUpPage() {
+function SignUpContent() {
   const [formData, setFormData] = useState({
     displayName: "",
     email: "",
@@ -262,5 +262,13 @@ export default function SignUpPage() {
         </Card>
       </div>
     </div>
+  )
+}
+
+export default function SignUpPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-center text-muted-foreground">Loading…</div>}>
+      <SignUpContent />
+    </Suspense>
   )
 }
