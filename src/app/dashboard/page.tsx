@@ -86,7 +86,14 @@ export default function DashboardPage() {
           .limit(1)
           .single()
 
-        setLatestUpdate(latestUpdateData)
+        if (latestUpdateData) {
+          setLatestUpdate({
+            ...latestUpdateData,
+            patient: Array.isArray(latestUpdateData.patient) 
+              ? latestUpdateData.patient[0] 
+              : latestUpdateData.patient
+          })
+        }
 
         // Get today's tasks
         const today = new Date().toISOString().split('T')[0]
