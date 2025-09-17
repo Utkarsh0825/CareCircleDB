@@ -29,16 +29,19 @@ export default function JoinCirclePage() {
         return
       }
 
-      // Check if circle exists
-      const { data: circle, error: circleError } = await supabase
-        .from('circles')
-        .select('*')
-        .eq('invite_code', inviteCode)
-        .eq('is_active', true)
-        .single()
+      // Check if circle exists using API route
+      const response = await fetch('/api/circles/join', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ inviteCode }),
+      })
 
-      if (circleError || !circle) {
-        setError("Invalid invite code. Please check and try again.")
+      const data = await response.json()
+
+      if (!response.ok || !data.success) {
+        setError(data.error || "Invalid invite code. Please check and try again.")
         setLoading(false)
         return
       }

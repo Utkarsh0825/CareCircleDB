@@ -91,27 +91,20 @@ export default function RegisterPatientPage() {
 
         if (profileError) throw profileError
 
-        // Create a new care circle for the patient
-        const inviteCode = generateInviteCode()
-        const { data: circleData, error: circleError } = await supabase
-          .from('circles')
-          .insert({
-            patient_id: authData.user.id,
-            invite_code: inviteCode,
-            created_at: new Date().toISOString()
-          })
-          .select()
-          .single()
+        // Create a new care circle for the patient using API route
+        const circleResponse = await fetch('/api/circles/create', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ circleName: `${formData.display_name}'s Care Circle` }),
+        })
 
-        if (circleError) throw circleError
+        const circleData = await circleResponse.json()
 
-        // Update user with circle_id
-        const { error: updateError } = await supabase
-          .from('users')
-          .update({ circle_id: circleData.id })
-          .eq('id', authData.user.id)
-
-        if (updateError) throw updateError
+        if (!circleResponse.ok || !circleData.success) {
+          throw new Error(circleData.error || 'Failed to create care circle')
+        }
 
         setSuccess(true)
         

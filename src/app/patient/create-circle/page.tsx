@@ -23,39 +23,25 @@ export default function CreateCirclePage() {
     if (!circleName.trim()) return
     setCreating(true)
     try {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
+      const response = await fetch('/api/circles/create', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ circleName: circleName.trim() }),
+      })
 
-      const inviteCode = generateInviteCode()
-      
-      // Create circle
-      const { data: circle, error: circleError } = await supabase
-        .from('circles')
-        .insert({
-          name: circleName.trim(),
-          invite_code: inviteCode,
-          created_by: user.id
-        })
-        .select()
-        .single()
+      const data = await response.json()
 
-      if (circleError) throw circleError
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || 'Failed to create circle')
+      }
 
-      // Update user to be patient and assign to circle
-      const { error: userError } = await supabase
-        .from('users')
-        .update({
-          role: 'patient',
-          circle_id: circle.id
-        })
-        .eq('id', user.id)
-
-      if (userError) throw userError
-
+      // Redirect to dashboard
       router.push('/dashboard')
     } catch (error: unknown) {
       const err = error as Error
-      alert(err.message || 'Failed to create circle')
+      alert(`Failed to create circle: ${err.message}`)
     } finally {
       setCreating(false)
     }
