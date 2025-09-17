@@ -22,9 +22,9 @@ export default function JoinCirclePage() {
     setError("")
 
     try {
-      // Validate invite code format
-      if (!inviteCode.match(/^CARE-\d{4}$/)) {
-        setError("Invalid invite code format. Please use format: CARE-1234")
+      // Validate invite code format - accept both CARE-1234 and CARE1234 formats
+      if (!inviteCode.match(/^CARE-?\d{4}$/)) {
+        setError("Invalid invite code format. Please use format: CARE-1234 or CARE1234")
         setLoading(false)
         return
       }
@@ -85,7 +85,7 @@ export default function JoinCirclePage() {
                   required
                 />
                 <p className="text-xs text-muted-foreground mt-1">
-                  Format: CARE-XXXX (8 characters)
+                  Format: CARE-1234 or CARE1234
                 </p>
               </div>
 

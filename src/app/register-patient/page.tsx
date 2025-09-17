@@ -10,6 +10,7 @@ import { Heart, User, Mail, Lock, ArrowLeft, CheckCircle, AlertCircle } from 'lu
 import { createClient } from '@/lib/supabase/client'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { generateInviteCode } from '@/lib/utils'
 
 export default function RegisterPatientPage() {
   const [formData, setFormData] = useState({
@@ -91,7 +92,7 @@ export default function RegisterPatientPage() {
         if (profileError) throw profileError
 
         // Create a new care circle for the patient
-        const inviteCode = Math.random().toString(36).substring(2, 10).toUpperCase()
+        const inviteCode = generateInviteCode()
         const { data: circleData, error: circleError } = await supabase
           .from('circles')
           .insert({
