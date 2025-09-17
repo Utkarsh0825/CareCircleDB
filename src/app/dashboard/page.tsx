@@ -117,7 +117,14 @@ export default function DashboardPage() {
           .order('created_at', { ascending: false })
           .limit(5)
 
-        setGifts(giftsData || [])
+        if (giftsData) {
+          setGifts(giftsData.map(gift => ({
+            ...gift,
+            sender: Array.isArray(gift.sender) 
+              ? gift.sender[0] 
+              : gift.sender
+          })))
+        }
 
         // Get circle stats
         const [
