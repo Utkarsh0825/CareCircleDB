@@ -104,6 +104,13 @@ export default function CalendarPage() {
           .order('task_date', { ascending: true })
 
         setTasks(tasksData || [])
+        
+        // Debug logging for tasks
+        console.log('TASKS LOADED:', tasksData?.map(t => ({
+          title: t.title,
+          task_date: t.task_date,
+          id: t.id
+        })))
 
         // Handle URL parameters for filtering
         const filter = searchParams.get('filter')
@@ -349,7 +356,18 @@ export default function CalendarPage() {
   const generateCalendarDays = () => {
     if (calendarView === 'week') {
       const start = startOfWeek(currentDate)
-      return eachDayOfInterval({ start, end: endOfWeek(currentDate) })
+      const end = endOfWeek(currentDate)
+      const days = eachDayOfInterval({ start, end })
+      
+      // Debug logging for week view
+      console.log('GENERATE CALENDAR DAYS (WEEK):', {
+        currentDate: currentDate,
+        start: start,
+        end: end,
+        days: days.map(d => formatDateForDB(d))
+      })
+      
+      return days
     } else if (calendarView === 'month') {
       const start = startOfMonth(currentDate)
       const end = endOfMonth(currentDate)
