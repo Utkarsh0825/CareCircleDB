@@ -173,6 +173,8 @@ export default function CalendarPage() {
     
     setSaving(true)
 
+    console.log('Creating task with date:', newTask.task_date)
+
     try {
       const { error } = await supabase
         .from('tasks')
@@ -442,7 +444,10 @@ export default function CalendarPage() {
                         id="task_date"
                         type="date"
                         value={newTask.task_date}
-                        onChange={(e) => setNewTask(prev => ({ ...prev, task_date: e.target.value }))}
+                        onChange={(e) => {
+                          console.log('Date input changed:', e.target.value)
+                          setNewTask(prev => ({ ...prev, task_date: e.target.value }))
+                        }}
                         required
                       />
                     </div>
