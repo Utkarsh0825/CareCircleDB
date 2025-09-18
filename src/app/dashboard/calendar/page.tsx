@@ -15,7 +15,6 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { createClient } from '@/lib/supabase/client'
 import { format, addDays, addWeeks, addMonths, addYears, subDays, subWeeks, subMonths, subYears, isSameDay, parseISO, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, eachDayOfInterval, eachWeekOfInterval, eachMonthOfInterval, isToday, isSameMonth, isSameYear } from 'date-fns'
 import { formatDateForDB, taskDateMatchesCalendarDate } from '@/lib/utils'
-import { DebugInfo } from '@/components/debug-info'
 import Link from 'next/link'
 
 const TASK_CATEGORIES = [
@@ -55,7 +54,7 @@ export default function CalendarPage() {
   const [tasks, setTasks] = useState<TaskWithCategory[]>([])
   const [selectedDate, setSelectedDate] = useState(formatDateForDB(new Date()))
   const [showNewTaskDialog, setShowNewTaskDialog] = useState(false)
-  const [calendarView, setCalendarView] = useState<'week' | 'month' | 'year'>('week')
+  const [calendarView, setCalendarView] = useState<'week' | 'month' | 'year'>('month')
   const [currentDate, setCurrentDate] = useState(new Date())
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -367,7 +366,6 @@ export default function CalendarPage() {
 
   return (
     <div className="space-y-6">
-      <DebugInfo />
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold mb-2">Calendar</h1>
@@ -579,18 +577,7 @@ export default function CalendarPage() {
                 {generateCalendarDays().map(date => {
                   const dateStr = formatDateForDB(date)
                   const isSelected = dateStr === selectedDate
-                  const tasksForThisDate = tasks.filter(t => {
-                    const matches = taskDateMatchesCalendarDate(t.task_date, date)
-                    if (matches && t.title === 'food') {
-                      console.log('FOOD TASK FOUND:', {
-                        taskDate: t.task_date,
-                        calendarDate: dateStr,
-                        taskTitle: t.title,
-                        matches
-                      })
-                    }
-                    return matches
-                  })
+                  const tasksForThisDate = tasks.filter(t => taskDateMatchesCalendarDate(t.task_date, date))
                   const hasTasks = tasksForThisDate.length > 0
                   const isCurrentDay = isToday(date)
                   
@@ -629,18 +616,7 @@ export default function CalendarPage() {
                   {generateCalendarDays().map(date => {
                   const dateStr = formatDateForDB(date)
                   const isSelected = dateStr === selectedDate
-                  const tasksForThisDate = tasks.filter(t => {
-                    const matches = taskDateMatchesCalendarDate(t.task_date, date)
-                    if (matches && t.title === 'food') {
-                      console.log('FOOD TASK FOUND:', {
-                        taskDate: t.task_date,
-                        calendarDate: dateStr,
-                        taskTitle: t.title,
-                        matches
-                      })
-                    }
-                    return matches
-                  })
+                  const tasksForThisDate = tasks.filter(t => taskDateMatchesCalendarDate(t.task_date, date))
                   const hasTasks = tasksForThisDate.length > 0
                   const isCurrentDay = isToday(date)
                     const isCurrentMonth = isSameMonth(date, currentDate)
