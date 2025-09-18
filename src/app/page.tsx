@@ -54,7 +54,7 @@ export default function LandingPage() {
         </p>
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
           <Button size="lg" asChild className="rounded-full px-6">
-            <Link href="/join">Join a Circle</Link>
+            <Link href="/auth/signup">Get Started</Link>
           </Button>
           <Button size="lg" variant="outline" asChild className="rounded-full px-6">
             <Link href="/auth/signin">Sign In</Link>

@@ -33,17 +33,27 @@ export default function DashboardLayout({
           return
         }
 
-        // Get user profile
-        const { data: userProfile, error } = await supabase
-          .from('users')
-          .select('*')
-          .eq('id', authUser.id)
-          .single()
-
-        if (error || !userProfile) {
+        // Get user profile using API route
+        console.log('Dashboard layout: Fetching user profile...')
+        const profileResponse = await fetch('/api/users/profile')
+        console.log('Profile response status:', profileResponse.status)
+        
+        if (!profileResponse.ok) {
+          console.error('Profile fetch failed, redirecting to sign in')
           router.push('/auth/signin')
           return
         }
+        
+        const profileData = await profileResponse.json()
+        console.log('Profile data:', profileData)
+        
+        if (!profileData.success || !profileData.user) {
+          console.error('Profile data invalid, redirecting to sign in')
+          router.push('/auth/signin')
+          return
+        }
+        
+        const userProfile = profileData.user
 
         setUser(userProfile)
       } catch (error) {

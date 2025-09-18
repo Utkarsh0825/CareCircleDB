@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -12,6 +12,21 @@ export default function CreateCirclePage() {
   const router = useRouter()
   const [circleName, setCircleName] = useState("")
   const [creating, setCreating] = useState(false)
+  const [user, setUser] = useState<{ id: string; email?: string } | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    const checkUser = async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) {
+        router.push('/auth/signin')
+        return
+      }
+      setUser(user)
+      setLoading(false)
+    }
+    checkUser()
+  }, [supabase.auth, router])
 
   const generateInviteCode = () => {
     const prefix = 'CARE'
@@ -45,6 +60,18 @@ export default function CreateCirclePage() {
     } finally {
       setCreating(false)
     }
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <Card className="w-full max-w-md">
+          <CardContent className="p-6 text-center">
+            <p>Loading...</p>
+          </CardContent>
+        </Card>
+      </div>
+    )
   }
 
   return (

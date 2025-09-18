@@ -136,50 +136,37 @@ export default function DashboardPage() {
         const { data: { user: authUser } } = await supabase.auth.getUser()
         if (!authUser) return
 
-        // Get user profile
-        const { data: userProfile } = await supabase
-          .from('users')
-          .select('*')
-          .eq('id', authUser.id)
-          .single()
-
-        if (!userProfile?.circle_id) return
+        // Get user profile using API route
+        const profileResponse = await fetch('/api/users/profile')
+        if (!profileResponse.ok) return
+        
+        const profileData = await profileResponse.json()
+        if (!profileData.success || !profileData.user?.circle_id) return
+        
+        const userProfile = profileData.user
 
         setUser(userProfile)
 
         // No redirect needed - we'll show patient content conditionally
 
-        // Get latest patient update
-                    const { data: latestUpdateData } = await supabase
-                      .from('patient_updates')
-                      .select(`
-                        id, message, mood_status, created_at,
-                        patient:users!patient_updates_patient_id_fkey(display_name, avatar_url)
-                      `)
-                      .eq('circle_id', userProfile.circle_id)
-                      .order('created_at', { ascending: false })
-                      .limit(1)
-                      .single()
-
-        if (latestUpdateData) {
-          setLatestUpdate({
-            ...latestUpdateData,
-            patient: Array.isArray(latestUpdateData.patient) 
-              ? latestUpdateData.patient[0] 
-              : latestUpdateData.patient
-          })
+        // Get latest patient update using API route
+        const updatesResponse = await fetch('/api/patient-updates/get')
+        if (updatesResponse.ok) {
+          const updatesData = await updatesResponse.json()
+          if (updatesData.updates && updatesData.updates.length > 0) {
+            setLatestUpdate(updatesData.updates[0])
+          }
         }
 
-        // Get today's tasks
-        const today = new Date().toISOString().split('T')[0]
-        const { data: tasksData } = await supabase
-          .from('tasks')
-          .select('id, title, task_date, start_time, end_time, claimed_slots, max_slots')
-          .eq('circle_id', userProfile.circle_id)
-          .eq('task_date', today)
-          .order('start_time', { ascending: true })
-
-        setTasks(tasksData || [])
+        // Get tasks using API route
+        const tasksResponse = await fetch('/api/tasks/get')
+        if (tasksResponse.ok) {
+          const tasksData = await tasksResponse.json()
+          // Filter for today's tasks
+          const today = new Date().toISOString().split('T')[0]
+          const todayTasks = tasksData.tasks?.filter((task: Task) => task.task_date === today) || []
+          setTasks(todayTasks)
+        }
 
         // Get recent gifts
         const { data: giftsData } = await supabase
@@ -201,27 +188,33 @@ export default function DashboardPage() {
           })))
         }
 
-        // Get circle stats and invite code
-        const [
-          { count: superstarsCount },
-          { count: updatesCount },
-          { data: circleData }
-        ] = await Promise.all([
-          supabase
-            .from('users')
-            .select('*', { count: 'exact', head: true })
-            .eq('circle_id', userProfile.circle_id)
-            .eq('role', 'caregiver'),
-          supabase
-            .from('patient_updates')
-            .select('*', { count: 'exact', head: true })
-            .eq('circle_id', userProfile.circle_id),
-          supabase
-            .from('circles')
-            .select('invite_code')
-            .eq('id', userProfile.circle_id)
-            .single()
-        ])
+        // Get dashboard data using API route
+        const dashboardResponse = await fetch('/api/dashboard/data')
+        if (!dashboardResponse.ok) {
+          console.error('Failed to fetch dashboard data')
+          return
+        }
+        
+        const dashboardData = await dashboardResponse.json()
+        if (!dashboardData.success) {
+          console.error('Dashboard data error:', dashboardData.error)
+          return
+        }
+
+        const { caregiversCount: superstarsCount, updatesCount } = dashboardData.data
+
+        // Get circle invite code
+        const circleResponse = await fetch('/api/circles/invite-code')
+        if (!circleResponse.ok) {
+          console.error('Failed to fetch invite code')
+          return
+        }
+        
+        const circleData = await circleResponse.json()
+        if (!circleData.success) {
+          console.error('Circle data error:', circleData.error)
+          return
+        }
 
         setStats({
           superstars: superstarsCount || 0,
@@ -229,43 +222,45 @@ export default function DashboardPage() {
           invite_code: circleData?.invite_code || ""
         })
 
-        // Get patient info for caregivers
+        // Get patient info for caregivers using API route
         if (userProfile.role === 'caregiver') {
-          const { data: patientData } = await supabase
-            .from('users')
-            .select('id, display_name, avatar_url')
-            .eq('circle_id', userProfile.circle_id)
-            .eq('role', 'patient')
-            .single()
-
-          if (patientData) {
-            setPatient(patientData)
+          try {
+            const patientResponse = await fetch('/api/users/patient-info')
+            if (patientResponse.ok) {
+              const patientData = await patientResponse.json()
+              if (patientData.success && patientData.patient) {
+                setPatient(patientData.patient)
+              }
+            }
+          } catch (error) {
+            console.error('Error fetching patient info:', error)
           }
         }
 
         // Get today's symptom entry for patients
         if (userProfile.role === 'patient') {
-          const today = new Date().toISOString().split('T')[0]
-          const { data: todayEntry } = await supabase
-            .from('symptom_entries')
-            .select('*')
-            .eq('patient_id', authUser.id)
-            .eq('entry_date', today)
-            .single()
-
-          if (todayEntry) {
-            setSymptoms({
-              nausea: todayEntry.nausea || 1,
-              fatigue: todayEntry.fatigue || 1,
-              pain: todayEntry.pain || 1,
-              appetite: todayEntry.appetite || 1,
-              sleep: todayEntry.sleep || 1,
-              mood: todayEntry.mood || 1,
-              energy: todayEntry.energy || 1,
-              hair_loss: todayEntry.hair_loss || 1
-            })
-            setNotes(todayEntry.notes || "")
-            setIsSaved(true)
+          try {
+            const symptomsResponse = await fetch('/api/symptoms/entries')
+            if (symptomsResponse.ok) {
+              const symptomsData = await symptomsResponse.json()
+              if (symptomsData.success && symptomsData.entries.length > 0) {
+                const todayEntry = symptomsData.entries[0]
+                setSymptoms({
+                  nausea: todayEntry.nausea || 1,
+                  fatigue: todayEntry.fatigue || 1,
+                  pain: todayEntry.pain || 1,
+                  appetite: todayEntry.appetite || 1,
+                  sleep: todayEntry.sleep || 1,
+                  mood: todayEntry.mood || 1,
+                  energy: todayEntry.energy || 1,
+                  hair_loss: todayEntry.hair_loss || 1
+                })
+                setNotes(todayEntry.notes || "")
+                setIsSaved(true)
+              }
+            }
+          } catch (error) {
+            console.error('Error fetching symptoms:', error)
           }
         }
 
@@ -301,14 +296,19 @@ export default function DashboardPage() {
         ...symptoms
       }
 
-      const { error } = await supabase
-        .from('symptom_entries')
-        .upsert(entryData, { 
-          onConflict: 'patient_id,entry_date',
-          ignoreDuplicates: false 
-        })
+      const response = await fetch('/api/symptoms/save', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ symptoms, notes }),
+      })
 
-      if (error) throw error
+      if (!response.ok) {
+        const errorData = await response.json()
+        console.error('Failed to save symptoms:', errorData)
+        return
+      }
 
       setIsSaved(true)
       setTimeout(() => setIsSaved(false), 3000)
@@ -332,11 +332,22 @@ export default function DashboardPage() {
       const { data: { user: authUser } } = await supabase.auth.getUser()
       if (!authUser) return
       
-      await supabase.from('mood_entries').insert({
-        circle_id: user.circle_id,
-        patient_id: authUser.id,
-        status: mood as 'great' | 'good' | 'okay' | 'tough' | 'bad'
+      const response = await fetch('/api/mood/entries', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ 
+          mood: mood as 'great' | 'good' | 'okay' | 'tough' | 'bad',
+          notes: null
+        }),
       })
+
+      if (!response.ok) {
+        const errorData = await response.json()
+        console.error('Failed to save mood:', errorData)
+        return
+      }
       
       setSelectedMood(mood)
       

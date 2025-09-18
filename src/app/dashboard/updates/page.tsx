@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { MessageCircle, Smile, Meh, Frown, AlertTriangle, Calendar, Clock, CheckCircle, Heart } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { formatDate, getInitials } from '@/lib/utils'
+import { format, addDays, addWeeks, addMonths, addYears, subDays, subWeeks, subMonths, subYears, isSameDay, parseISO, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, eachDayOfInterval, eachWeekOfInterval, eachMonthOfInterval, isToday, isSameMonth, isSameYear } from 'date-fns'
 
 interface ChatMessage {
   id: string
@@ -72,6 +73,7 @@ export default function UpdatesPage() {
   const [isSubmittingChemo, setIsSubmittingChemo] = useState(false)
   const [selectedDate, setSelectedDate] = useState(new Date())
   const [viewMode, setViewMode] = useState<'week' | 'month' | 'year'>('month')
+  const [currentDate, setCurrentDate] = useState(new Date())
   
   const [loading, setLoading] = useState(true)
   const supabase = createClient()
@@ -127,18 +129,20 @@ export default function UpdatesPage() {
         }
 
         // Get chemo treatment (if exists)
-        const { data: chemoData } = await supabase
-          .from('chemo_treatments')
-          .select('*')
-          .eq('circle_id', userProfile.circle_id)
-          .eq('patient_id', authUser.id)
-          .single()
-
-        if (chemoData) {
-          setChemoTreatment(chemoData)
-          setStartDate(chemoData.start_date)
-          setCycleLength(chemoData.cycle_length_days)
-          setTotalCycles(chemoData.total_cycles)
+        try {
+          const chemoResponse = await fetch('/api/chemo/treatments')
+          if (chemoResponse.ok) {
+            const chemoData = await chemoResponse.json()
+            if (chemoData.success && chemoData.treatments.length > 0) {
+              const chemo = chemoData.treatments[0]
+              setChemoTreatment(chemo)
+              setStartDate(chemo.start_date)
+              setCycleLength(chemo.cycle_length_days)
+              setTotalCycles(chemo.total_cycles)
+            }
+          }
+        } catch (error) {
+          console.error('Error fetching chemo treatments:', error)
         }
 
       } catch (error) {
@@ -231,33 +235,37 @@ export default function UpdatesPage() {
         status: 'active'
       }
 
-      if (chemoTreatment) {
-        // Update existing treatment
-        const { error } = await supabase
-          .from('chemo_treatments')
-          .update(treatmentData)
-          .eq('id', chemoTreatment.id)
+      // Save chemo treatment using API route
+      const response = await fetch('/api/chemo/save', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          treatmentData,
+          isUpdate: !!chemoTreatment,
+          treatmentId: chemoTreatment?.id
+        }),
+      })
 
-        if (error) throw error
-      } else {
-        // Create new treatment
-        const { error } = await supabase
-          .from('chemo_treatments')
-          .insert(treatmentData)
-
-        if (error) throw error
+      if (!response.ok) {
+        const errorData = await response.json()
+        console.error('Failed to save chemo treatment:', errorData)
+        return
       }
 
       // Refresh chemo data
-      const { data: chemoData } = await supabase
-        .from('chemo_treatments')
-        .select('*')
-        .eq('circle_id', user.circle_id)
-        .eq('patient_id', authUser.id)
-        .single()
-
-      if (chemoData) {
-        setChemoTreatment(chemoData)
+      try {
+        const chemoResponse = await fetch('/api/chemo/treatments')
+        if (chemoResponse.ok) {
+          const chemoData = await chemoResponse.json()
+          if (chemoData.success && chemoData.treatments.length > 0) {
+            const chemo = chemoData.treatments[0]
+            setChemoTreatment(chemo)
+          }
+        }
+      } catch (error) {
+        console.error('Error refreshing chemo data:', error)
       }
     } catch (error) {
       console.error('Failed to save chemo treatment:', error)
@@ -349,6 +357,40 @@ export default function UpdatesPage() {
       case 'BAD': return 'destructive'
       default: return 'secondary'
     }
+  }
+
+  const generateCalendarDays = () => {
+    if (viewMode === 'week') {
+      const start = startOfWeek(currentDate)
+      return eachDayOfInterval({ start, end: endOfWeek(currentDate) })
+    } else if (viewMode === 'month') {
+      const start = startOfMonth(currentDate)
+      const end = endOfMonth(currentDate)
+      const startWeek = startOfWeek(start)
+      const endWeek = endOfWeek(end)
+      return eachDayOfInterval({ start: startWeek, end: endWeek })
+    } else if (viewMode === 'year') {
+      const start = startOfYear(currentDate)
+      const end = endOfYear(currentDate)
+      return eachMonthOfInterval({ start, end })
+    }
+    return []
+  }
+
+  const navigateCalendar = (direction: 'prev' | 'next') => {
+    if (viewMode === 'week') {
+      setCurrentDate(direction === 'prev' ? subWeeks(currentDate, 1) : addWeeks(currentDate, 1))
+    } else if (viewMode === 'month') {
+      setCurrentDate(direction === 'prev' ? subMonths(currentDate, 1) : addMonths(currentDate, 1))
+    } else if (viewMode === 'year') {
+      setCurrentDate(direction === 'prev' ? subYears(currentDate, 1) : addYears(currentDate, 1))
+    }
+  }
+
+  const goToToday = () => {
+    const today = new Date()
+    setCurrentDate(today)
+    setSelectedDate(today)
   }
 
   return (
@@ -617,22 +659,117 @@ export default function UpdatesPage() {
                   </SelectContent>
                 </Select>
                 <div className="flex gap-2">
-                  <Button variant="outline" size="sm">Today</Button>
+                  <Button variant="outline" size="sm" onClick={goToToday}>Today</Button>
                   <Button size="sm">Schedule Chemo</Button>
                 </div>
               </div>
               
-              {/* Simple Calendar Display */}
+              {/* Calendar Display */}
               <div className="border rounded-lg p-4">
-                <div className="text-center text-lg font-medium mb-4">
-                  {selectedDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+                <div className="flex items-center justify-between mb-4">
+                  <div className="text-center text-lg font-medium">
+                    {viewMode === 'year' 
+                      ? currentDate.getFullYear()
+                      : currentDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+                    }
+                  </div>
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" onClick={() => navigateCalendar('prev')}>
+                      ←
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => navigateCalendar('next')}>
+                      →
+                    </Button>
+                  </div>
                 </div>
-                <div className="grid grid-cols-7 gap-2 text-center text-sm">
-                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => (
-                    <div key={day} className="font-medium text-muted-foreground py-2">{day}</div>
-                  ))}
-                  {/* Calendar days would go here - simplified for now */}
-                  <div className="p-2 text-center">17</div>
+                
+                <div className="space-y-2">
+                  {viewMode === 'week' && (
+                    <div className="grid grid-cols-7 gap-2">
+                      {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
+                        <div key={day} className="text-center text-sm font-medium text-muted-foreground py-2">
+                          {day}
+                        </div>
+                      ))}
+                      {generateCalendarDays().map(date => {
+                        const dateStr = date.toISOString().split('T')[0]
+                        const isSelected = isSameDay(date, selectedDate)
+                        const isCurrentDay = isToday(date)
+                        
+                        return (
+                          <Button
+                            key={dateStr}
+                            variant={isSelected ? 'default' : 'outline'}
+                            size="sm"
+                            onClick={() => setSelectedDate(date)}
+                            className={`h-12 flex flex-col items-center justify-center ${
+                              isCurrentDay ? 'ring-2 ring-primary bg-primary/10' : ''
+                            }`}
+                          >
+                            <div className="text-sm font-semibold">{format(date, 'd')}</div>
+                          </Button>
+                        )
+                      })}
+                    </div>
+                  )}
+
+                  {viewMode === 'month' && (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-7 gap-2">
+                        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
+                          <div key={day} className="text-center text-sm font-medium text-muted-foreground py-2">
+                            {day}
+                          </div>
+                        ))}
+                      </div>
+                      <div className="grid grid-cols-7 gap-2">
+                        {generateCalendarDays().map(date => {
+                          const dateStr = date.toISOString().split('T')[0]
+                          const isSelected = isSameDay(date, selectedDate)
+                          const isCurrentDay = isToday(date)
+                          const isCurrentMonth = isSameMonth(date, currentDate)
+                          
+                          return (
+                            <Button
+                              key={dateStr}
+                              variant={isSelected ? 'default' : 'outline'}
+                              size="sm"
+                              onClick={() => setSelectedDate(date)}
+                              className={`h-12 flex flex-col items-center justify-center ${
+                                isCurrentDay ? 'ring-2 ring-primary bg-primary/10' : ''
+                              } ${!isCurrentMonth ? 'opacity-50' : ''}`}
+                            >
+                              <div className="text-sm font-semibold">{format(date, 'd')}</div>
+                            </Button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {viewMode === 'year' && (
+                    <div className="grid grid-cols-4 gap-4">
+                      {generateCalendarDays().map(month => {
+                        const monthStr = format(month, 'yyyy-MM')
+                        const isCurrentMonth = isSameMonth(month, currentDate)
+                        
+                        return (
+                          <Button
+                            key={monthStr}
+                            variant={isCurrentMonth ? 'default' : 'outline'}
+                            size="sm"
+                            onClick={() => {
+                              setCurrentDate(month)
+                              setViewMode('month')
+                            }}
+                            className="h-16 flex flex-col items-center justify-center"
+                          >
+                            <div className="text-sm font-semibold">{format(month, 'MMM')}</div>
+                          </Button>
+                        )
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
             </CardContent>

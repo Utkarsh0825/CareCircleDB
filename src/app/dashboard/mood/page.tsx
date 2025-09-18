@@ -23,9 +23,11 @@ export default function MoodPage() {
     const init = async () => {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
-      const { data: profile } = await supabase.from('users').select('circle_id, role').eq('id', user.id).single()
-      if (!profile?.circle_id || profile.role !== 'patient') return
-      setCircleId(profile.circle_id)
+      const profileResponse = await fetch('/api/users/profile')
+      if (!profileResponse.ok) return
+      const profileData = await profileResponse.json()
+      if (!profileData.success || !profileData.user?.circle_id || profileData.user.role !== 'patient') return
+      setCircleId(profileData.user.circle_id)
     }
     init()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -37,11 +39,22 @@ export default function MoodPage() {
     try {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
-      await supabase.from('mood_entries').insert({
-        circle_id: circleId,
-        patient_id: user.id,
-        status: mood as 'great' | 'good' | 'okay' | 'tough' | 'bad'
+      const response = await fetch('/api/mood/entries', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ 
+          mood: mood as 'great' | 'good' | 'okay' | 'tough' | 'bad',
+          notes: null
+        }),
       })
+
+      if (!response.ok) {
+        const errorData = await response.json()
+        console.error('Failed to save mood:', errorData)
+        return
+      }
       setSelectedMood(mood)
       // Trigger email if tough or bad
       if (mood === 'tough' || mood === 'bad') {

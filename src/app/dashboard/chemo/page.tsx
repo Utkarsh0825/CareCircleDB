@@ -21,8 +21,11 @@ export default function ChemoPage() {
     const init = async () => {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
-      const { data: profile } = await supabase.from('users').select('circle_id').eq('id', user.id).single()
-      if (!profile?.circle_id) return
+      const profileResponse = await fetch('/api/users/profile')
+      if (!profileResponse.ok) return
+      const profileData = await profileResponse.json()
+      if (!profileData.success || !profileData.user?.circle_id) return
+      const profile = profileData.user
       const { data } = await supabase
         .from('chemo_treatments')
         .select('id, start_date, cycle_length_days, total_cycles, current_cycle, status')

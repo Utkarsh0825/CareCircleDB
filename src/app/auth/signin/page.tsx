@@ -25,18 +25,25 @@ export default function SignInPage() {
     setError("")
 
     try {
+      console.log('Attempting sign in with:', formData.email)
       const { data, error } = await supabase.auth.signInWithPassword({
         email: formData.email,
         password: formData.password,
       })
 
+      console.log('Sign in result:', { user: data.user?.id, error })
+
       if (error) {
+        console.error('Sign in error:', error)
         setError(error.message)
         setLoading(false)
         return
       }
 
       if (data.user) {
+        console.log('Sign in successful, redirecting to dashboard...')
+        // Small delay to ensure session is established
+        await new Promise(resolve => setTimeout(resolve, 500))
         // Redirect to dashboard
         router.push('/dashboard')
       }

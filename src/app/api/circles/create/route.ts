@@ -1,38 +1,55 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { generateInviteCode } from '@/lib/utils'
 
 export async function POST(request: NextRequest) {
   try {
-    const { circleName } = await request.json()
+    console.log('=== CIRCLES/CREATE API CALLED ===')
+    
+    const { circleName, userData } = await request.json()
+    console.log('Request data:', { circleName, userData })
 
     if (!circleName?.trim()) {
+      console.log('Error: Circle name is required')
       return NextResponse.json({ error: 'Circle name is required' }, { status: 400 })
     }
 
-    const supabase = createClient()
+    if (!userData) {
+      console.log('Error: User data is required')
+      return NextResponse.json({ error: 'User data is required' }, { status: 400 })
+    }
+
+                const supabase = createClient()
+                const adminSupabase = createAdminClient()
+    console.log('Supabase clients created')
 
     // Get the current user
     const { data: { user }, error: userError } = await supabase.auth.getUser()
+    console.log('Auth user:', { user: user?.id, error: userError })
+    
     if (userError || !user) {
+      console.log('Error: User not authenticated')
       return NextResponse.json({ error: 'User not authenticated' }, { status: 401 })
     }
 
-    // Check if user already has a circle
-    const { data: existingUser } = await supabase
-      .from('users')
-      .select('circle_id, role')
-      .eq('id', user.id)
-      .single()
-
-    if (existingUser?.circle_id) {
-      return NextResponse.json({ error: 'User already has a circle' }, { status: 400 })
+    // Verify the user ID matches
+    if (user.id !== userData.userId) {
+      console.log('Error: User ID mismatch', { authId: user.id, requestId: userData.userId })
+      return NextResponse.json({ error: 'User ID mismatch' }, { status: 400 })
     }
 
     const inviteCode = generateInviteCode()
+    console.log('Generated invite code:', inviteCode)
     
-    // Create circle
-    const { data: circle, error: circleError } = await supabase
+    // Create circle using admin client to bypass RLS
+    console.log('Creating circle with data:', { 
+      name: circleName.trim(), 
+      invite_code: inviteCode, 
+      created_by: user.id 
+    })
+    
+    const { data: circle, error: circleError } = await adminSupabase
       .from('circles')
       .insert({
         name: circleName.trim(),
@@ -42,27 +59,60 @@ export async function POST(request: NextRequest) {
       .select()
       .single()
 
+    console.log('Circle creation result:', { circle, error: circleError })
+
     if (circleError) {
       console.error('Circle creation error:', circleError)
-      return NextResponse.json({ error: 'Failed to create circle' }, { status: 500 })
+      console.error('Circle creation data:', { name: circleName.trim(), invite_code: inviteCode, created_by: user.id })
+      return NextResponse.json({ error: 'Failed to create circle', details: circleError.message }, { status: 500 })
     }
 
-    // Update user to be patient and assign to circle
-    const { error: userUpdateError } = await supabase
+    // Create user profile with circle_id using admin client
+    console.log('Creating user profile with data:', {
+      id: userData.userId,
+      email: userData.email,
+      display_name: userData.displayName,
+      role: userData.role,
+      circle_id: circle.id,
+      email_opt_in: true,
+      is_active: true,
+    })
+    
+    const { error: profileError } = await adminSupabase
       .from('users')
-      .update({
-        role: 'patient',
-        circle_id: circle.id
+      .insert({
+        id: userData.userId,
+        email: userData.email,
+        display_name: userData.displayName,
+        role: userData.role,
+        circle_id: circle.id,
+        email_opt_in: true,
+        is_active: true,
       })
-      .eq('id', user.id)
 
-    if (userUpdateError) {
-      console.error('User update error:', userUpdateError)
-      // Try to clean up the circle if user update fails
-      await supabase.from('circles').delete().eq('id', circle.id)
-      return NextResponse.json({ error: 'Failed to update user role' }, { status: 500 })
+    console.log('Profile creation result:', { error: profileError })
+
+    if (profileError) {
+      console.error('Profile creation error:', profileError)
+      console.error('Profile creation data:', { 
+        userId: userData.userId, 
+        email: userData.email, 
+        displayName: userData.displayName, 
+        role: userData.role, 
+        circleId: circle.id 
+      })
+      // Try to clean up the circle if profile creation fails
+      await adminSupabase.from('circles').delete().eq('id', circle.id)
+      return NextResponse.json({ error: 'Failed to create user profile', details: profileError.message }, { status: 500 })
     }
 
+    console.log('=== CIRCLES/CREATE SUCCESS ===')
+    console.log('Created circle:', {
+      id: circle.id,
+      name: circle.name,
+      invite_code: circle.invite_code
+    })
+    
     return NextResponse.json({ 
       success: true, 
       circle: {
