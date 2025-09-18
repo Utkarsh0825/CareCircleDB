@@ -157,16 +157,15 @@ export default function CalendarPage() {
   const filterDate = searchParams.get('date')
 
   const tasksForSelectedDate = tasks.filter(t => {
-    const selectedDateObj = new Date(selectedDate + 'T00:00:00')
-    const matches = taskDateMatchesCalendarDate(t.task_date, selectedDateObj)
+    // Use direct string comparison to avoid timezone issues
+    const matches = t.task_date === selectedDate
     
     // Debug logging for selected date filtering
-    if (t.title === 'asd' && (t.task_date === '2025-09-23' || t.task_date === '2025-09-22')) {
+    if (t.title === 'ds' || t.title === 'asd') {
       console.log('TASKS FOR SELECTED DATE DEBUG:', {
         taskTitle: t.title,
         taskDate: t.task_date,
         selectedDate: selectedDate,
-        selectedDateObj: selectedDateObj,
         matches: matches
       })
     }
@@ -627,7 +626,7 @@ export default function CalendarPage() {
                   const isSelected = dateStr === selectedDate
                   
                   // Debug logging for specific dates
-                  if (dateStr === '2025-09-19' || dateStr === '2025-09-20' || dateStr === '2025-09-29' || dateStr === '2025-09-30') {
+                  if (dateStr === '2025-09-21' || dateStr === '2025-09-22' || dateStr === '2025-09-23') {
                     console.log('CALENDAR DATE:', {
                       dateStr,
                       dateObject: date,
@@ -637,8 +636,9 @@ export default function CalendarPage() {
                   }
                   
                   const tasksForThisDate = tasks.filter(t => {
-                    const matches = taskDateMatchesCalendarDate(t.task_date, date)
-                    if (matches && (t.title === 'asd' || t.title === 'food')) {
+                    // Use direct string comparison for calendar dots too
+                    const matches = t.task_date === dateStr
+                    if (matches && (t.title === 'ds' || t.title === 'asd')) {
                       console.log('TASK MATCH FOUND:', {
                         taskTitle: t.title,
                         taskDate: t.task_date,
@@ -769,7 +769,7 @@ export default function CalendarPage() {
               {selectedDate === formatDateForDB(today) ? "Today's Tasks" : "Tasks for Selected Date"}
             </CardTitle>
             <CardDescription>
-              {tasksForSelectedDate.length} task{tasksForSelectedDate.length !== 1 ? 's' : ''} for {selectedDate === formatDateForDB(today) ? format(today, 'EEEE, MMMM d') : format(new Date(selectedDate), 'EEEE, MMMM d')}
+              {tasksForSelectedDate.length} task{tasksForSelectedDate.length !== 1 ? 's' : ''} for {selectedDate === formatDateForDB(today) ? format(today, 'EEEE, MMMM d') : format(new Date(selectedDate + 'T00:00:00'), 'EEEE, MMMM d')}
             </CardDescription>
           </CardHeader>
           <CardContent>
