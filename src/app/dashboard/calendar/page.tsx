@@ -161,11 +161,12 @@ export default function CalendarPage() {
   
   // Get upcoming tasks (next 7 days and beyond)
   const upcomingTasks = tasks.filter(t => {
-    const taskDate = new Date(t.task_date)
+    // Create date in local timezone to avoid UTC conversion issues
+    const taskDate = new Date(t.task_date + 'T00:00:00')
     const todayDate = new Date()
     const nextWeek = addDays(todayDate, 7)
     return taskDate > todayDate && taskDate <= addDays(todayDate, 30) // Next 30 days
-  }).sort((a, b) => new Date(a.task_date).getTime() - new Date(b.task_date).getTime())
+  }).sort((a, b) => new Date(a.task_date + 'T00:00:00').getTime() - new Date(b.task_date + 'T00:00:00').getTime())
 
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -446,6 +447,7 @@ export default function CalendarPage() {
                         value={newTask.task_date}
                         onChange={(e) => {
                           console.log('Date input changed:', e.target.value)
+                          // Ensure the date is stored as-is without timezone conversion
                           setNewTask(prev => ({ ...prev, task_date: e.target.value }))
                         }}
                         required
@@ -857,7 +859,8 @@ export default function CalendarPage() {
                   const claimedSlots = task.task_claims?.length || 0
                   const availableSlots = task.max_slots - claimedSlots
                   const isClaimed = isTaskClaimed(task.id)
-                  const taskDate = new Date(task.task_date)
+                  // Create date in local timezone to avoid UTC conversion issues
+                  const taskDate = new Date(task.task_date + 'T00:00:00')
                   const daysUntil = Math.ceil((taskDate.getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24))
 
                   return (
