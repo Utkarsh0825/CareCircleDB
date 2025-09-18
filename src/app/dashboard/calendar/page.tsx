@@ -579,7 +579,18 @@ export default function CalendarPage() {
                 {generateCalendarDays().map(date => {
                   const dateStr = formatDateForDB(date)
                   const isSelected = dateStr === selectedDate
-                  const tasksForThisDate = tasks.filter(t => taskDateMatchesCalendarDate(t.task_date, date))
+                  const tasksForThisDate = tasks.filter(t => {
+                    const matches = taskDateMatchesCalendarDate(t.task_date, date)
+                    if (matches && t.title === 'food') {
+                      console.log('FOOD TASK FOUND:', {
+                        taskDate: t.task_date,
+                        calendarDate: dateStr,
+                        taskTitle: t.title,
+                        matches
+                      })
+                    }
+                    return matches
+                  })
                   const hasTasks = tasksForThisDate.length > 0
                   const isCurrentDay = isToday(date)
                   
@@ -618,7 +629,18 @@ export default function CalendarPage() {
                   {generateCalendarDays().map(date => {
                   const dateStr = formatDateForDB(date)
                   const isSelected = dateStr === selectedDate
-                  const tasksForThisDate = tasks.filter(t => taskDateMatchesCalendarDate(t.task_date, date))
+                  const tasksForThisDate = tasks.filter(t => {
+                    const matches = taskDateMatchesCalendarDate(t.task_date, date)
+                    if (matches && t.title === 'food') {
+                      console.log('FOOD TASK FOUND:', {
+                        taskDate: t.task_date,
+                        calendarDate: dateStr,
+                        taskTitle: t.title,
+                        matches
+                      })
+                    }
+                    return matches
+                  })
                   const hasTasks = tasksForThisDate.length > 0
                   const isCurrentDay = isToday(date)
                     const isCurrentMonth = isSameMonth(date, currentDate)
@@ -687,7 +709,7 @@ export default function CalendarPage() {
               {selectedDate === formatDateForDB(today) ? "Today's Tasks" : "Tasks for Selected Date"}
             </CardTitle>
             <CardDescription>
-              {tasksForSelectedDate.length} task{tasksForSelectedDate.length !== 1 ? 's' : ''} for {format(new Date(selectedDate), 'EEEE, MMMM d')}
+              {tasksForSelectedDate.length} task{tasksForSelectedDate.length !== 1 ? 's' : ''} for {selectedDate === formatDateForDB(today) ? format(today, 'EEEE, MMMM d') : format(new Date(selectedDate), 'EEEE, MMMM d')}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -717,7 +739,10 @@ export default function CalendarPage() {
                             <div>
                               <CardTitle className="text-lg">{task.title}</CardTitle>
                               <CardDescription className="flex items-center gap-2">
-                                <Badge variant={availableSlots > 0 ? 'default' : 'secondary'}>
+                                <Badge 
+                                  variant={availableSlots > 0 ? 'default' : 'secondary'}
+                                  className="bg-primary text-primary-foreground"
+                                >
                                   {claimedSlots}/{task.max_slots} claimed
                                 </Badge>
                               </CardDescription>
