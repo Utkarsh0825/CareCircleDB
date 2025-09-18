@@ -45,7 +45,7 @@ interface Task {
 interface TaskClaim {
   id: string
   task_id: string
-  user_id: string
+  claimed_by: string
   claimed_at: string
   user: {
     display_name: string
@@ -126,7 +126,7 @@ export default function TaskDetailsPage() {
             user: Array.isArray(claim.user) ? claim.user[0] : claim.user
           }))
           setClaims(claimsList)
-          setHasClaimed(claimsList.some(claim => claim.user_id === userProfile.id))
+          setHasClaimed(claimsList.some(claim => claim.claimed_by === userProfile.id))
         }
       } catch (error) {
         console.error('Error fetching task details:', error)
@@ -147,7 +147,7 @@ export default function TaskDetailsPage() {
         .from('task_claims')
         .insert({
           task_id: task.id,
-          user_id: user.id,
+          claimed_by: user.id,
           claimed_at: new Date().toISOString()
         })
 
@@ -166,7 +166,7 @@ export default function TaskDetailsPage() {
         .from('task_claims')
         .select(`
           *,
-          user:users!task_claims_user_id_fkey(display_name, avatar_url, email)
+          user:users!task_claims_claimed_by_fkey(display_name, avatar_url, email)
         `)
         .eq('task_id', taskId)
         .order('claimed_at', { ascending: true })
@@ -199,7 +199,7 @@ export default function TaskDetailsPage() {
         .from('task_claims')
         .delete()
         .eq('task_id', task.id)
-        .eq('user_id', user.id)
+        .eq('claimed_by', user.id)
 
       if (error) throw error
 
@@ -216,7 +216,7 @@ export default function TaskDetailsPage() {
         .from('task_claims')
         .select(`
           *,
-          user:users!task_claims_user_id_fkey(display_name, avatar_url, email)
+          user:users!task_claims_claimed_by_fkey(display_name, avatar_url, email)
         `)
         .eq('task_id', taskId)
         .order('claimed_at', { ascending: true })

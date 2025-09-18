@@ -94,7 +94,7 @@ export default function CalendarPage() {
             *,
             task_claims:task_claims(
               id,
-              user_id,
+              claimed_by,
               claimed_at,
               user:users!task_claims_claimed_by_fkey(display_name)
             )
@@ -200,7 +200,7 @@ export default function CalendarPage() {
           *,
           task_claims:task_claims(
             id,
-            user_id,
+            claimed_by,
             claimed_at,
             user:users!task_claims_claimed_by_fkey(display_name)
           )
@@ -225,7 +225,7 @@ export default function CalendarPage() {
         .from('task_claims')
         .insert({
           task_id: taskId,
-          user_id: user.id,
+          claimed_by: user.id,
           claimed_at: new Date().toISOString()
         })
 
@@ -238,7 +238,7 @@ export default function CalendarPage() {
           *,
           task_claims:task_claims(
             id,
-            user_id,
+            claimed_by,
             claimed_at,
             user:users!task_claims_claimed_by_fkey(display_name)
           )
@@ -261,7 +261,7 @@ export default function CalendarPage() {
         .from('task_claims')
         .delete()
         .eq('task_id', taskId)
-        .eq('user_id', user.id)
+        .eq('claimed_by', user.id)
 
       if (error) throw error
 
@@ -272,7 +272,7 @@ export default function CalendarPage() {
           *,
           task_claims:task_claims(
             id,
-            user_id,
+            claimed_by,
             claimed_at,
             user:users!task_claims_claimed_by_fkey(display_name)
           )
