@@ -53,6 +53,9 @@ export default function CalendarPage() {
   const [user, setUser] = useState<{ id: string; display_name: string; role: string; circle_id: string } | null>(null)
   const [tasks, setTasks] = useState<TaskWithCategory[]>([])
   const [selectedDate, setSelectedDate] = useState(formatDateForDB(new Date()))
+  
+  // Debug logging for selectedDate
+  console.log('Selected date:', selectedDate)
   const [showNewTaskDialog, setShowNewTaskDialog] = useState(false)
   const [calendarView, setCalendarView] = useState<'week' | 'month' | 'year'>('week')
   const [currentDate, setCurrentDate] = useState(new Date())
@@ -155,7 +158,20 @@ export default function CalendarPage() {
 
   const tasksForSelectedDate = tasks.filter(t => {
     const selectedDateObj = new Date(selectedDate + 'T00:00:00')
-    return taskDateMatchesCalendarDate(t.task_date, selectedDateObj)
+    const matches = taskDateMatchesCalendarDate(t.task_date, selectedDateObj)
+    
+    // Debug logging for selected date filtering
+    if (t.title === 'asd' && (t.task_date === '2025-09-23' || t.task_date === '2025-09-22')) {
+      console.log('TASKS FOR SELECTED DATE DEBUG:', {
+        taskTitle: t.title,
+        taskDate: t.task_date,
+        selectedDate: selectedDate,
+        selectedDateObj: selectedDateObj,
+        matches: matches
+      })
+    }
+    
+    return matches
   })
   
   // Get today's tasks (for reference)
@@ -640,7 +656,14 @@ export default function CalendarPage() {
                       key={dateStr}
                       variant={isSelected ? 'default' : 'outline'}
                       size="sm"
-                      onClick={() => setSelectedDate(dateStr)}
+                      onClick={() => {
+                        console.log('Calendar date clicked:', {
+                          date: date,
+                          dateStr: dateStr,
+                          originalDate: date
+                        })
+                        setSelectedDate(dateStr)
+                      }}
                       className={`h-12 flex flex-col items-center justify-center ${
                         isCurrentDay ? 'ring-2 ring-primary' : ''
                       }`}
@@ -680,7 +703,14 @@ export default function CalendarPage() {
                         key={dateStr}
                         variant={isSelected ? 'default' : 'outline'}
                         size="sm"
-                        onClick={() => setSelectedDate(dateStr)}
+                        onClick={() => {
+                        console.log('Calendar date clicked:', {
+                          date: date,
+                          dateStr: dateStr,
+                          originalDate: date
+                        })
+                        setSelectedDate(dateStr)
+                      }}
                         className={`h-12 flex flex-col items-center justify-center ${
                           isCurrentDay ? 'ring-2 ring-primary' : ''
                         } ${!isCurrentMonth ? 'opacity-50' : ''}`}
