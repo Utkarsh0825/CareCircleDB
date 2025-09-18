@@ -43,9 +43,9 @@ export async function GET(request: NextRequest) {
         *,
         task_claims(
           id,
-          user_id,
+          claimed_by,
           claimed_at,
-          user:users!task_claims_user_id_fkey(
+          user:users!task_claims_claimed_by_fkey(
             display_name
           )
         )

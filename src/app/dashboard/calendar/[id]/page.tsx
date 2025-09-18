@@ -115,7 +115,7 @@ export default function TaskDetailsPage() {
           .from('task_claims')
           .select(`
             *,
-            user:users!task_claims_user_id_fkey(display_name, avatar_url, email)
+            user:users!task_claims_claimed_by_fkey(display_name, avatar_url, email)
           `)
           .eq('task_id', taskId)
           .order('claimed_at', { ascending: true })

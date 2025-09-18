@@ -96,7 +96,7 @@ export default function CalendarPage() {
               id,
               user_id,
               claimed_at,
-              user:users!task_claims_user_id_fkey(display_name)
+              user:users!task_claims_claimed_by_fkey(display_name)
             )
           `)
           .eq('circle_id', userProfile.circle_id)
@@ -202,7 +202,7 @@ export default function CalendarPage() {
             id,
             user_id,
             claimed_at,
-            user:users!task_claims_user_id_fkey(display_name)
+            user:users!task_claims_claimed_by_fkey(display_name)
           )
         `)
         .eq('circle_id', user.circle_id)
@@ -240,7 +240,7 @@ export default function CalendarPage() {
             id,
             user_id,
             claimed_at,
-            user:users!task_claims_user_id_fkey(display_name)
+            user:users!task_claims_claimed_by_fkey(display_name)
           )
         `)
         .eq('circle_id', user.circle_id)
@@ -274,7 +274,7 @@ export default function CalendarPage() {
             id,
             user_id,
             claimed_at,
-            user:users!task_claims_user_id_fkey(display_name)
+            user:users!task_claims_claimed_by_fkey(display_name)
           )
         `)
         .eq('circle_id', user.circle_id)
