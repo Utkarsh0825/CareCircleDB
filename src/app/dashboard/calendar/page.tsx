@@ -54,7 +54,7 @@ export default function CalendarPage() {
   const [tasks, setTasks] = useState<TaskWithCategory[]>([])
   const [selectedDate, setSelectedDate] = useState(formatDateForDB(new Date()))
   const [showNewTaskDialog, setShowNewTaskDialog] = useState(false)
-  const [calendarView, setCalendarView] = useState<'week' | 'month' | 'year'>('month')
+  const [calendarView, setCalendarView] = useState<'week' | 'month' | 'year'>('week')
   const [currentDate, setCurrentDate] = useState(new Date())
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -577,7 +577,29 @@ export default function CalendarPage() {
                 {generateCalendarDays().map(date => {
                   const dateStr = formatDateForDB(date)
                   const isSelected = dateStr === selectedDate
-                  const tasksForThisDate = tasks.filter(t => taskDateMatchesCalendarDate(t.task_date, date))
+                  
+                  // Debug logging for specific dates
+                  if (dateStr === '2025-09-19' || dateStr === '2025-09-20' || dateStr === '2025-09-29' || dateStr === '2025-09-30') {
+                    console.log('CALENDAR DATE:', {
+                      dateStr,
+                      dateObject: date,
+                      dateISO: date.toISOString(),
+                      dateLocal: date.toLocaleDateString()
+                    })
+                  }
+                  
+                  const tasksForThisDate = tasks.filter(t => {
+                    const matches = taskDateMatchesCalendarDate(t.task_date, date)
+                    if (matches && (t.title === 'asd' || t.title === 'food')) {
+                      console.log('TASK MATCH FOUND:', {
+                        taskTitle: t.title,
+                        taskDate: t.task_date,
+                        calendarDate: dateStr,
+                        matches
+                      })
+                    }
+                    return matches
+                  })
                   const hasTasks = tasksForThisDate.length > 0
                   const isCurrentDay = isToday(date)
                   
