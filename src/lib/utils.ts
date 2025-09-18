@@ -35,3 +35,22 @@ export function getInitials(name: string): string {
     .toUpperCase()
     .slice(0, 2)
 }
+
+// Utility function to format date as YYYY-MM-DD in local timezone
+export function formatDateForDB(date: Date): string {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+// Utility function to compare dates properly (ignoring timezone issues)
+export function isSameDate(date1: Date, date2: Date): boolean {
+  return formatDateForDB(date1) === formatDateForDB(date2)
+}
+
+// Utility function to check if a task date matches a calendar date
+export function taskDateMatchesCalendarDate(taskDate: string, calendarDate: Date): boolean {
+  const taskDateObj = new Date(taskDate + 'T00:00:00') // Ensure local timezone
+  return isSameDate(taskDateObj, calendarDate)
+}

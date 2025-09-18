@@ -14,6 +14,7 @@ import { Calendar, CalendarDays, Clock, MapPin, Users, Plus, Download, HelpCircl
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { createClient } from '@/lib/supabase/client'
 import { format, addDays, addWeeks, addMonths, addYears, subDays, subWeeks, subMonths, subYears, isSameDay, parseISO, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, eachDayOfInterval, eachWeekOfInterval, eachMonthOfInterval, isToday, isSameMonth, isSameYear } from 'date-fns'
+import { formatDateForDB, taskDateMatchesCalendarDate } from '@/lib/utils'
 import Link from 'next/link'
 
 const TASK_CATEGORIES = [
@@ -51,7 +52,7 @@ type TaskWithCategory = {
 export default function CalendarPage() {
   const [user, setUser] = useState<{ id: string; display_name: string; role: string; circle_id: string } | null>(null)
   const [tasks, setTasks] = useState<TaskWithCategory[]>([])
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0])
+  const [selectedDate, setSelectedDate] = useState(formatDateForDB(new Date()))
   const [showNewTaskDialog, setShowNewTaskDialog] = useState(false)
   const [calendarView, setCalendarView] = useState<'week' | 'month' | 'year'>('week')
   const [currentDate, setCurrentDate] = useState(new Date())
@@ -64,7 +65,7 @@ export default function CalendarPage() {
     title: '',
     category: 'meal',
     details: '',
-    task_date: new Date().toISOString().split('T')[0],
+    task_date: formatDateForDB(new Date()),
     start_time: '',
     end_time: '',
     location: '',
@@ -142,11 +143,14 @@ export default function CalendarPage() {
   const isFilteringUnclaimed = searchParams.get('filter') === 'unclaimed'
   const filterDate = searchParams.get('date')
 
-  const tasksForSelectedDate = tasks.filter(t => t.task_date === selectedDate)
+  const tasksForSelectedDate = tasks.filter(t => {
+    const selectedDateObj = new Date(selectedDate + 'T00:00:00')
+    return taskDateMatchesCalendarDate(t.task_date, selectedDateObj)
+  })
   
   // Get today's tasks (for reference)
-  const today = new Date().toISOString().split('T')[0]
-  const todaysTasks = tasks.filter(t => t.task_date === today)
+  const today = new Date()
+  const todaysTasks = tasks.filter(t => taskDateMatchesCalendarDate(t.task_date, today))
   
   // Get upcoming tasks (next 7 days and beyond)
   const upcomingTasks = tasks.filter(t => {
@@ -185,7 +189,7 @@ export default function CalendarPage() {
         title: '',
         category: 'meal',
         details: '',
-        task_date: new Date().toISOString().split('T')[0],
+        task_date: formatDateForDB(new Date()),
         start_time: '',
         end_time: '',
         location: '',
@@ -322,7 +326,7 @@ export default function CalendarPage() {
 
   const goToToday = () => {
     setCurrentDate(new Date())
-    setSelectedDate(new Date().toISOString().split('T')[0])
+    setSelectedDate(formatDateForDB(new Date()))
   }
 
   const getCalendarTitle = () => {
@@ -571,9 +575,9 @@ export default function CalendarPage() {
                   </div>
                 ))}
                 {generateCalendarDays().map(date => {
-                  const dateStr = date.toISOString().split('T')[0]
+                  const dateStr = formatDateForDB(date)
                   const isSelected = dateStr === selectedDate
-                  const tasksForThisDate = tasks.filter(t => t.task_date === dateStr)
+                  const tasksForThisDate = tasks.filter(t => taskDateMatchesCalendarDate(t.task_date, date))
                   const hasTasks = tasksForThisDate.length > 0
                   const isCurrentDay = isToday(date)
                   
@@ -610,11 +614,11 @@ export default function CalendarPage() {
                 </div>
                 <div className="grid grid-cols-7 gap-2">
                   {generateCalendarDays().map(date => {
-                    const dateStr = date.toISOString().split('T')[0]
-                    const isSelected = dateStr === selectedDate
-                    const tasksForThisDate = tasks.filter(t => t.task_date === dateStr)
-                    const hasTasks = tasksForThisDate.length > 0
-                    const isCurrentDay = isToday(date)
+                  const dateStr = formatDateForDB(date)
+                  const isSelected = dateStr === selectedDate
+                  const tasksForThisDate = tasks.filter(t => taskDateMatchesCalendarDate(t.task_date, date))
+                  const hasTasks = tasksForThisDate.length > 0
+                  const isCurrentDay = isToday(date)
                     const isCurrentMonth = isSameMonth(date, currentDate)
                     
                     return (
@@ -678,7 +682,7 @@ export default function CalendarPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <CalendarDays className="h-5 w-5" />
-              {selectedDate === today ? "Today's Tasks" : "Tasks for Selected Date"}
+              {selectedDate === formatDateForDB(today) ? "Today's Tasks" : "Tasks for Selected Date"}
             </CardTitle>
             <CardDescription>
               {tasksForSelectedDate.length} task{tasksForSelectedDate.length !== 1 ? 's' : ''} for {format(new Date(selectedDate), 'EEEE, MMMM d')}
@@ -689,10 +693,10 @@ export default function CalendarPage() {
               <div className="text-center py-8">
                 <Calendar className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
                 <h3 className="text-lg font-medium mb-2">
-                  {selectedDate === today ? "No tasks today" : "No tasks for this date"}
+                  {selectedDate === formatDateForDB(today) ? "No tasks today" : "No tasks for this date"}
                 </h3>
                 <p className="text-muted-foreground">
-                  {selectedDate === today ? "You're all caught up! 🎉" : "Select another date to view tasks"}
+                  {selectedDate === formatDateForDB(today) ? "You're all caught up! 🎉" : "Select another date to view tasks"}
                 </p>
               </div>
             ) : (
