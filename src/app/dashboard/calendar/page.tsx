@@ -15,6 +15,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { createClient } from '@/lib/supabase/client'
 import { format, addDays, addWeeks, addMonths, addYears, subDays, subWeeks, subMonths, subYears, isSameDay, parseISO, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, eachDayOfInterval, eachWeekOfInterval, eachMonthOfInterval, isToday, isSameMonth, isSameYear } from 'date-fns'
 import { formatDateForDB, taskDateMatchesCalendarDate } from '@/lib/utils'
+import { DebugInfo } from '@/components/debug-info'
 import Link from 'next/link'
 
 const TASK_CATEGORIES = [
@@ -366,6 +367,7 @@ export default function CalendarPage() {
 
   return (
     <div className="space-y-6">
+      <DebugInfo />
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold mb-2">Calendar</h1>
