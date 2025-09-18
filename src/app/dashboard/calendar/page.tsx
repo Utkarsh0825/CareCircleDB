@@ -72,6 +72,9 @@ export default function CalendarPage() {
     max_slots: 1
   })
 
+  // Debug logging for newTask initialization
+  console.log('NewTask initialized with date:', formatDateForDB(new Date()))
+
   useEffect(() => {
     const fetchData = async () => {
       try {
@@ -175,6 +178,7 @@ export default function CalendarPage() {
     setSaving(true)
 
     console.log('Creating task with date:', newTask.task_date)
+    console.log('Full newTask object:', newTask)
 
     try {
       const { error } = await supabase
@@ -399,7 +403,10 @@ export default function CalendarPage() {
             <Link href="/dashboard">← Back to Dashboard</Link>
           </Button>
           {canCreateTasks && (
-            <Dialog open={showNewTaskDialog} onOpenChange={setShowNewTaskDialog}>
+            <Dialog open={showNewTaskDialog} onOpenChange={(open) => {
+          console.log('Dialog opening, newTask.task_date:', newTask.task_date)
+          setShowNewTaskDialog(open)
+        }}>
               <DialogTrigger asChild>
                 <Button id="create-task-button">
                   <Plus className="h-4 w-4 mr-2" />
