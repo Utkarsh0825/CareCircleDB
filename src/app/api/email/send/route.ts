@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server"
+import { createClient } from "@/lib/supabase/server"
 
 export async function POST(request: Request) {
   try {
+    const supabase = await createClient()
     const body = await request.json().catch(() => ({})) as { 
       to: string
       subject: string
@@ -12,22 +14,59 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: "to, subject, and content are required" }, { status: 400 })
     }
 
-    // For now, just log the email details and return success
-    // This allows the notification system to work while we set up proper email
-    console.log('📧 EMAIL WOULD BE SENT:')
+    console.log('📧 ATTEMPTING TO SEND EMAIL:')
     console.log('To:', body.to)
     console.log('Subject:', body.subject)
     console.log('Content length:', body.content.length)
-    console.log('---')
 
-    // TODO: Implement actual email sending (SendGrid, Resend, etc.)
-    // For now, simulate successful email sending
-    return NextResponse.json({ 
-      ok: true, 
-      message: "Email logged (not actually sent - email service not configured)",
-      to: body.to,
-      subject: body.subject
-    })
+    // Try to use the Supabase Edge Function first
+    try {
+      const { data, error } = await supabase.functions.invoke('send-email', {
+        body: {
+          to: body.to,
+          subject: body.subject,
+          html: body.content
+        }
+      })
+
+      if (error) {
+        console.error('❌ SendGrid Edge Function Error:', error)
+        return NextResponse.json({ 
+          ok: false, 
+          message: `SendGrid Error: ${error.message}`,
+          error: error,
+          to: body.to,
+          subject: body.subject
+        }, { status: 500 })
+      }
+
+      console.log('✅ SendGrid Success:', data)
+      return NextResponse.json({ 
+        ok: true, 
+        message: "Email sent successfully via SendGrid",
+        data: data,
+        to: body.to,
+        subject: body.subject
+      })
+
+    } catch (edgeFunctionError) {
+      console.error('❌ Edge Function Not Available:', edgeFunctionError)
+      
+      // Fallback: Log the email details
+      console.log('📧 EMAIL LOGGED (Edge Function not available):')
+      console.log('To:', body.to)
+      console.log('Subject:', body.subject)
+      console.log('Content length:', body.content.length)
+      console.log('---')
+
+      return NextResponse.json({ 
+        ok: true, 
+        message: "Email logged (Edge Function not available - check Supabase deployment)",
+        to: body.to,
+        subject: body.subject,
+        fallback: true
+      })
+    }
   } catch (e: unknown) {
     const error = e as Error
     console.error('Email API error:', error)
