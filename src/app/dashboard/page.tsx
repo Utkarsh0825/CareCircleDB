@@ -296,6 +296,181 @@ export default function DashboardPage() {
     fetchDashboardData()
   }, [supabase])
 
+  // Real-time subscriptions
+  useEffect(() => {
+    if (!user?.circle_id) return
+
+    console.log('🔄 Setting up real-time subscriptions for circle:', user.circle_id)
+
+    // Subscribe to tasks changes
+    const tasksChannel = supabase
+      .channel('dashboard-tasks')
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'tasks',
+        filter: `circle_id=eq.${user.circle_id}`
+      }, (payload) => {
+        console.log('📋 Task change detected:', payload.eventType, payload.new)
+        
+        // Refresh tasks data
+        fetch('/api/tasks/get')
+          .then(res => res.json())
+          .then(data => {
+            if (data.tasks) {
+              const today = new Date().toISOString().split('T')[0]
+              const todayTasks = data.tasks.filter((task: Task) => task.task_date === today)
+              setTasks(todayTasks)
+            }
+          })
+          .catch(err => console.error('Error refreshing tasks:', err))
+      })
+      .subscribe()
+
+    // Subscribe to task claims changes
+    const claimsChannel = supabase
+      .channel('dashboard-claims')
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'task_claims'
+      }, (payload) => {
+        console.log('🎯 Task claim change detected:', payload.eventType, payload.new)
+        
+        // Refresh tasks data to show updated claims
+        fetch('/api/tasks/get')
+          .then(res => res.json())
+          .then(data => {
+            if (data.tasks) {
+              const today = new Date().toISOString().split('T')[0]
+              const todayTasks = data.tasks.filter((task: Task) => task.task_date === today)
+              setTasks(todayTasks)
+            }
+          })
+          .catch(err => console.error('Error refreshing tasks after claim:', err))
+      })
+      .subscribe()
+
+    // Subscribe to mood entries changes
+    const moodChannel = supabase
+      .channel('dashboard-mood')
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'mood_entries',
+        filter: `circle_id=eq.${user.circle_id}`
+      }, (payload) => {
+        console.log('😊 Mood entry detected:', payload.new)
+        
+        // If current user is caregiver, refresh patient mood
+        if (user.role === 'caregiver') {
+          fetch('/api/patient/mood')
+            .then(res => res.json())
+            .then(data => {
+              if (data.success) {
+                setPatientMood(data.mood)
+              }
+            })
+            .catch(err => console.error('Error refreshing patient mood:', err))
+        }
+      })
+      .subscribe()
+
+    // Subscribe to symptom entries changes
+    const symptomsChannel = supabase
+      .channel('dashboard-symptoms')
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'symptom_entries',
+        filter: `circle_id=eq.${user.circle_id}`
+      }, (payload) => {
+        console.log('📊 Symptom entry change detected:', payload.eventType, payload.new)
+        
+        // If current user is caregiver, refresh patient symptoms
+        if (user.role === 'caregiver') {
+          fetch('/api/patient/symptoms')
+            .then(res => res.json())
+            .then(data => {
+              if (data.success) {
+                setPatientSymptoms(data.symptoms)
+              }
+            })
+            .catch(err => console.error('Error refreshing patient symptoms:', err))
+        }
+      })
+      .subscribe()
+
+    // Subscribe to gifts changes
+    const giftsChannel = supabase
+      .channel('dashboard-gifts')
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'gifts',
+        filter: `circle_id=eq.${user.circle_id}`
+      }, (payload) => {
+        console.log('💰 New gift detected:', payload.new)
+        
+        // Refresh gifts data
+        supabase
+          .from('gifts')
+          .select(`
+            id, amount, created_at,
+            sender:users!gifts_sender_id_fkey(display_name)
+          `)
+          .eq('circle_id', user.circle_id)
+          .order('created_at', { ascending: false })
+          .limit(5)
+          .then(({ data: giftsData }) => {
+            if (giftsData) {
+              setGifts(giftsData.map(gift => ({
+                ...gift,
+                sender: Array.isArray(gift.sender) 
+                  ? gift.sender[0] 
+                  : gift.sender
+              })))
+            }
+          })
+          .catch(err => console.error('Error refreshing gifts:', err))
+      })
+      .subscribe()
+
+    // Subscribe to patient updates changes
+    const updatesChannel = supabase
+      .channel('dashboard-updates')
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'patient_updates',
+        filter: `circle_id=eq.${user.circle_id}`
+      }, (payload) => {
+        console.log('📝 New patient update detected:', payload.new)
+        
+        // Refresh patient updates
+        fetch('/api/patient-updates/get')
+          .then(res => res.json())
+          .then(data => {
+            if (data.updates && data.updates.length > 0) {
+              setLatestUpdate(data.updates[0])
+            }
+          })
+          .catch(err => console.error('Error refreshing patient updates:', err))
+      })
+      .subscribe()
+
+    // Cleanup function
+    return () => {
+      console.log('🧹 Cleaning up real-time subscriptions')
+      supabase.removeChannel(tasksChannel)
+      supabase.removeChannel(claimsChannel)
+      supabase.removeChannel(moodChannel)
+      supabase.removeChannel(symptomsChannel)
+      supabase.removeChannel(giftsChannel)
+      supabase.removeChannel(updatesChannel)
+    }
+  }, [user?.circle_id, user?.role, supabase])
+
   const handleSymptomChange = (symptomKey: keyof typeof symptoms, value: number) => {
     setSymptoms(prev => ({
       ...prev,

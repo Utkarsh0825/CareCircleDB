@@ -136,6 +136,83 @@ export default function CalendarPage() {
     fetchData()
   }, [supabase, searchParams])
 
+  // Real-time subscriptions for tasks and claims
+  useEffect(() => {
+    if (!user?.circle_id) return
+
+    console.log('🔄 Setting up real-time subscriptions for calendar page:', user.circle_id)
+
+    // Subscribe to tasks changes
+    const tasksChannel = supabase
+      .channel('calendar-tasks')
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'tasks',
+        filter: `circle_id=eq.${user.circle_id}`
+      }, (payload) => {
+        console.log('📋 Task change detected in calendar:', payload.eventType, payload.new)
+        
+        // Refresh tasks data
+        supabase
+          .from('tasks')
+          .select(`
+            *,
+            task_claims:task_claims(
+              id,
+              claimed_by,
+              claimed_at,
+              user:users!task_claims_claimed_by_fkey(display_name)
+            )
+          `)
+          .eq('circle_id', user.circle_id)
+          .order('task_date', { ascending: true })
+          .then(({ data: tasksData }) => {
+            setTasks(tasksData || [])
+          })
+          .catch(err => console.error('Error refreshing tasks:', err))
+      })
+      .subscribe()
+
+    // Subscribe to task claims changes
+    const claimsChannel = supabase
+      .channel('calendar-claims')
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'task_claims'
+      }, (payload) => {
+        console.log('🎯 Task claim change detected in calendar:', payload.eventType, payload.new)
+        
+        // Refresh tasks data to show updated claims
+        supabase
+          .from('tasks')
+          .select(`
+            *,
+            task_claims:task_claims(
+              id,
+              claimed_by,
+              claimed_at,
+              user:users!task_claims_claimed_by_fkey(display_name)
+            )
+          `)
+          .eq('circle_id', user.circle_id)
+          .order('task_date', { ascending: true })
+          .then(({ data: tasksData }) => {
+            setTasks(tasksData || [])
+          })
+          .catch(err => console.error('Error refreshing tasks after claim:', err))
+      })
+      .subscribe()
+
+    // Cleanup function
+    return () => {
+      console.log('🧹 Cleaning up calendar real-time subscriptions')
+      supabase.removeChannel(tasksChannel)
+      supabase.removeChannel(claimsChannel)
+    }
+  }, [user?.circle_id, supabase])
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">

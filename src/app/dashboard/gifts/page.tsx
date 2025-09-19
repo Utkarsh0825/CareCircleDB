@@ -60,6 +60,66 @@ export default function GiftsPage() {
     fetchGifts()
   }, [supabase])
 
+  // Real-time subscriptions for gifts
+  useEffect(() => {
+    const setupRealtime = async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser()
+        if (!user) return
+
+        const { data: profile } = await supabase
+          .from('users')
+          .select('circle_id')
+          .eq('id', user.id)
+          .single()
+
+        if (!profile?.circle_id) return
+
+        console.log('🔄 Setting up real-time subscriptions for gifts page:', profile.circle_id)
+
+        // Subscribe to gifts changes
+        const giftsChannel = supabase
+          .channel('gifts-updates')
+          .on('postgres_changes', {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'gifts',
+            filter: `circle_id=eq.${profile.circle_id}`
+          }, (payload) => {
+            console.log('💰 New gift detected:', payload.new)
+            
+            // Get sender info for the new gift
+            supabase
+              .from('users')
+              .select('display_name')
+              .eq('id', payload.new.sender_id)
+              .single()
+              .then(({ data: senderData }) => {
+                if (senderData) {
+                  const newGift = {
+                    ...payload.new,
+                    sender: senderData
+                  }
+                  setGifts(prev => [newGift, ...prev])
+                }
+              })
+              .catch(err => console.error('Error fetching sender info:', err))
+          })
+          .subscribe()
+
+        // Cleanup function
+        return () => {
+          console.log('🧹 Cleaning up gifts real-time subscriptions')
+          supabase.removeChannel(giftsChannel)
+        }
+      } catch (error) {
+        console.error('Error setting up real-time subscriptions:', error)
+      }
+    }
+
+    setupRealtime()
+  }, [supabase])
+
   const totalGifts = gifts.reduce((sum, gift) => sum + (gift.amount / 100), 0)
 
   if (loading) {

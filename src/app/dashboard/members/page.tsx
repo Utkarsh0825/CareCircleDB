@@ -61,6 +61,45 @@ export default function MembersPage() {
     fetchMembers()
   }, [supabase])
 
+  // Real-time subscriptions for members
+  useEffect(() => {
+    if (!user?.circle_id) return
+
+    console.log('🔄 Setting up real-time subscriptions for members page:', user.circle_id)
+
+    // Subscribe to users changes (new members joining)
+    const membersChannel = supabase
+      .channel('members-updates')
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'users',
+        filter: `circle_id=eq.${user.circle_id}`
+      }, (payload) => {
+        console.log('👥 Member change detected:', payload.eventType, payload.new)
+        
+        // Refresh members data
+        supabase
+          .from('users')
+          .select('id, display_name, email, role, avatar_url, created_at')
+          .eq('circle_id', user.circle_id)
+          .order('created_at', { ascending: true })
+          .then(({ data: membersData }) => {
+            if (membersData) {
+              setMembers(membersData)
+            }
+          })
+          .catch(err => console.error('Error refreshing members:', err))
+      })
+      .subscribe()
+
+    // Cleanup function
+    return () => {
+      console.log('🧹 Cleaning up members real-time subscriptions')
+      supabase.removeChannel(membersChannel)
+    }
+  }, [user?.circle_id, supabase])
+
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-4">

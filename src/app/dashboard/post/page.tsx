@@ -88,6 +88,49 @@ export default function PostPage() {
     fetchData()
   }, [supabase])
 
+  // Real-time subscriptions for patient updates
+  useEffect(() => {
+    if (!user?.circle_id) return
+
+    console.log('🔄 Setting up real-time subscriptions for post page:', user.circle_id)
+
+    // Subscribe to patient updates changes
+    const postsChannel = supabase
+      .channel('post-updates')
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'patient_updates',
+        filter: `circle_id=eq.${user.circle_id}`
+      }, (payload) => {
+        console.log('📝 New patient update detected:', payload.new)
+        
+        // Get author info for the new post
+        supabase
+          .from('users')
+          .select('display_name, avatar_url')
+          .eq('id', payload.new.patient_id)
+          .single()
+          .then(({ data: authorData }) => {
+            if (authorData) {
+              const newPost = {
+                ...payload.new,
+                author: authorData
+              }
+              setRecentPosts(prev => [newPost, ...prev.slice(0, 9)]) // Keep only 10 most recent
+            }
+          })
+          .catch(err => console.error('Error fetching author info:', err))
+      })
+      .subscribe()
+
+    // Cleanup function
+    return () => {
+      console.log('🧹 Cleaning up post page real-time subscriptions')
+      supabase.removeChannel(postsChannel)
+    }
+  }, [user?.circle_id, supabase])
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!user?.circle_id || !content.trim()) return

@@ -155,6 +155,101 @@ export default function UpdatesPage() {
     fetchData()
   }, [supabase])
 
+  // Real-time subscriptions for chat and updates
+  useEffect(() => {
+    if (!user?.circle_id) return
+
+    console.log('🔄 Setting up real-time subscriptions for updates page:', user.circle_id)
+
+    // Subscribe to chat messages changes
+    const chatChannel = supabase
+      .channel('updates-chat')
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'chat_messages',
+        filter: `circle_id=eq.${user.circle_id}`
+      }, (payload) => {
+        console.log('💬 New chat message detected:', payload.new)
+        
+        // Get sender info for the new message
+        supabase
+          .from('users')
+          .select('display_name, role')
+          .eq('id', payload.new.sender_id)
+          .single()
+          .then(({ data: senderData }) => {
+            if (senderData) {
+              const newMessage = {
+                ...payload.new,
+                sender: senderData
+              }
+              setChatMessages(prev => [...prev, newMessage])
+            }
+          })
+          .catch(err => console.error('Error fetching sender info:', err))
+      })
+      .subscribe()
+
+    // Subscribe to patient updates changes
+    const updatesChannel = supabase
+      .channel('updates-patient-updates')
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'patient_updates',
+        filter: `circle_id=eq.${user.circle_id}`
+      }, (payload) => {
+        console.log('📝 New patient update detected:', payload.new)
+        
+        // Get patient info for the new update
+        supabase
+          .from('users')
+          .select('display_name')
+          .eq('id', payload.new.patient_id)
+          .single()
+          .then(({ data: patientData }) => {
+            if (patientData) {
+              const newUpdate = {
+                ...payload.new,
+                patient: patientData
+              }
+              setUpdates(prev => [newUpdate, ...prev])
+            }
+          })
+          .catch(err => console.error('Error fetching patient info:', err))
+      })
+      .subscribe()
+
+    // Subscribe to chemo treatments changes
+    const chemoChannel = supabase
+      .channel('updates-chemo')
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'chemo_treatments',
+        filter: `circle_id=eq.${user.circle_id}`
+      }, (payload) => {
+        console.log('💊 Chemo treatment change detected:', payload.eventType, payload.new)
+        
+        if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+          setChemoTreatment(payload.new)
+          setStartDate(payload.new.start_date)
+          setCycleLength(payload.new.cycle_length_days)
+          setTotalCycles(payload.new.total_cycles)
+        }
+      })
+      .subscribe()
+
+    // Cleanup function
+    return () => {
+      console.log('🧹 Cleaning up updates page real-time subscriptions')
+      supabase.removeChannel(chatChannel)
+      supabase.removeChannel(updatesChannel)
+      supabase.removeChannel(chemoChannel)
+    }
+  }, [user?.circle_id, supabase])
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -190,23 +285,7 @@ export default function UpdatesPage() {
       if (error) throw error
 
       setChatContent('')
-      
-      // Refresh chat messages
-      const { data: chatData } = await supabase
-        .from('chat_messages')
-        .select(`
-          *,
-          sender:users!chat_messages_sender_id_fkey(display_name, role)
-        `)
-        .eq('circle_id', user.circle_id)
-        .order('created_at', { ascending: true })
-
-      if (chatData) {
-        setChatMessages(chatData.map(msg => ({
-          ...msg,
-          sender: Array.isArray(msg.sender) ? msg.sender[0] : msg.sender
-        })))
-      }
+      // Real-time subscription will handle updating the chat messages automatically
     } catch (error) {
       console.error('Failed to send message:', error)
       alert('Failed to send message')

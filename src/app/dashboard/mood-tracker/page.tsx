@@ -91,6 +91,37 @@ export default function MoodTrackerPage() {
     fetchData()
   }, [supabase])
 
+  // Real-time subscriptions for mood entries
+  useEffect(() => {
+    if (!user?.circle_id || !user?.id) return
+
+    console.log('🔄 Setting up real-time subscriptions for mood tracker page:', user.circle_id)
+
+    // Subscribe to mood entries changes
+    const moodChannel = supabase
+      .channel('mood-tracker-updates')
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'mood_entries',
+        filter: `circle_id=eq.${user.circle_id}`
+      }, (payload) => {
+        console.log('😊 New mood entry detected:', payload.new)
+        
+        // Only add if it's for the current patient
+        if (payload.new.patient_id === user.id) {
+          setMoodEntries(prev => [payload.new, ...prev])
+        }
+      })
+      .subscribe()
+
+    // Cleanup function
+    return () => {
+      console.log('🧹 Cleaning up mood tracker real-time subscriptions')
+      supabase.removeChannel(moodChannel)
+    }
+  }, [user?.circle_id, user?.id, supabase])
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!user?.id) return
