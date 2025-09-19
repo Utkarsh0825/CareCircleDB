@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'User data is required' }, { status: 400 })
     }
 
-                const supabase = createClient()
+                const supabase = await createClient()
                 const adminSupabase = createAdminClient()
     console.log('Supabase clients created')
 

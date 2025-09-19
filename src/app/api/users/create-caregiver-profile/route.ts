@@ -6,7 +6,7 @@ export async function POST(request: NextRequest) {
   try {
     console.log('=== CREATE CAREGIVER PROFILE API CALLED ===')
     
-    const supabase = createClient()
+    const supabase = await createClient()
     const adminSupabase = createAdminClient()
 
     const { data: { user }, error: authError } = await supabase.auth.getUser()
