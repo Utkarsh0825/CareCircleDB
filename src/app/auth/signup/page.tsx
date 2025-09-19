@@ -114,9 +114,102 @@ function SignUpContent() {
 
       if (authError) {
         if (authError.message.includes('already registered') || authError.message.includes('User already registered')) {
-          // Redirect to sign in instead of showing error
-          router.push('/auth/signin')
-          return
+          // User already exists, try to sign them in and then join the circle
+          console.log('User already exists, attempting to sign in...')
+          const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
+            email: formData.email,
+            password: formData.password,
+          })
+
+          if (signInError) {
+            setError("User already exists. Please sign in with your existing password.")
+            setLoading(false)
+            return
+          }
+
+          if (signInData.user) {
+            // User successfully signed in, now handle the circle joining
+            if (userType === 'caregiver') {
+              // Use existing circle info or validate new invite code
+              let targetCircle = circleInfo
+              
+              if (!targetCircle && formData.inviteCode) {
+                const circleResponse = await fetch('/api/circles/join', {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                  },
+                  body: JSON.stringify({ inviteCode: formData.inviteCode }),
+                })
+
+                if (!circleResponse.ok) {
+                  const errorData = await circleResponse.json()
+                  setError(errorData.error || "Invalid invite code")
+                  setLoading(false)
+                  return
+                }
+
+                const circleData = await circleResponse.json()
+                targetCircle = circleData.circle
+              }
+
+              if (!targetCircle) {
+                setError("No valid circle found")
+                setLoading(false)
+                return
+              }
+
+              // Create user profile for existing user
+              console.log('Creating caregiver profile for existing user with data:', {
+                userId: signInData.user.id,
+                email: formData.email,
+                displayName: formData.displayName,
+                role: 'caregiver',
+                circleId: targetCircle.id,
+              })
+              
+          const profileResponse = await fetch('/api/users/create-caregiver-profile', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              userId: signInData.user.id,
+              email: formData.email,
+              displayName: formData.displayName,
+              role: 'caregiver',
+              circleId: targetCircle.id,
+            }),
+          })
+
+          console.log('Profile response status:', profileResponse.status)
+          console.log('Profile response headers:', Object.fromEntries(profileResponse.headers.entries()))
+          const profileData = await profileResponse.json()
+          console.log('Profile response data:', profileData)
+
+              if (!profileResponse.ok) {
+                console.error('Profile creation failed:', profileData)
+                if (profileData.error === 'User is already in a circle') {
+                  setError("You are already a member of a care circle. Please sign in to access your dashboard.")
+                } else {
+                  setError(profileData.error || "Failed to create profile. Please try again.")
+                }
+                setLoading(false)
+                return
+              }
+
+              console.log('Profile created successfully, redirecting to dashboard...')
+              // Small delay to ensure profile is fully created
+              await new Promise(resolve => setTimeout(resolve, 1000))
+              // Redirect to dashboard
+              router.push('/dashboard')
+            } else {
+              // Patient - user already exists, redirect to signin
+              setError("User already exists. Please sign in instead.")
+              setLoading(false)
+              return
+            }
+          }
         } else {
           setError(authError.message)
         }
@@ -210,7 +303,12 @@ function SignUpContent() {
           console.log('Profile response data:', profileData)
 
           if (!profileResponse.ok) {
-            setError(profileData.error || "Failed to create profile. Please try again.")
+            console.error('Profile creation failed:', profileData)
+            if (profileData.error === 'User is already in a circle') {
+              setError("You are already a member of a care circle. Please sign in to access your dashboard.")
+            } else {
+              setError(profileData.error || "Failed to create profile. Please try again.")
+            }
             setLoading(false)
             return
           }

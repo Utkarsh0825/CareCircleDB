@@ -5,18 +5,19 @@ export async function GET(request: NextRequest) {
   try {
     console.log('=== TEST CIRCLES API CALLED ===')
     
-    const supabase = createAdminClient()
+    const adminSupabase = createAdminClient()
     
     // Get all circles
-    const { data: circles, error } = await supabase
+    const { data: circles, error: circlesError } = await adminSupabase
       .from('circles')
       .select('*')
       .order('created_at', { ascending: false })
 
-    console.log('Circles found:', { circles, error })
+    console.log('Circles fetch result:', { circles, error: circlesError })
 
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
+    if (circlesError) {
+      console.error('Circles fetch error:', circlesError)
+      return NextResponse.json({ error: 'Failed to fetch circles', details: circlesError.message }, { status: 500 })
     }
 
     return NextResponse.json({ 
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
     })
 
   } catch (error) {
-    console.error('Error fetching circles:', error)
+    console.error('Error in test/circles API:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
 }
