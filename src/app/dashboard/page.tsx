@@ -140,36 +140,30 @@ export default function DashboardPage() {
         const { data: { user: authUser } } = await supabase.auth.getUser()
         if (!authUser) return
 
-        // Get user profile using API route
-        const profileResponse = await fetch('/api/users/profile')
-        if (!profileResponse.ok) return
+        // Use consolidated API to get all data at once
+        const response = await fetch('/api/dashboard/consolidated')
+        if (!response.ok) return
         
-        const profileData = await profileResponse.json()
-        if (!profileData.success || !profileData.user?.circle_id) return
+        const data = await response.json()
+        if (!data.success || !data.data.userProfile?.circle_id) return
         
-        const userProfile = profileData.user
-
+        const { userProfile, latestUpdate, tasks, dashboardData, inviteCode, patientInfo, patientMood, patientSymptoms, symptomsEntries } = data.data
+        
         setUser(userProfile)
-
-        // No redirect needed - we'll show patient content conditionally
-
-        // Get latest patient update using API route
-        const updatesResponse = await fetch('/api/patient-updates/get')
-        if (updatesResponse.ok) {
-          const updatesData = await updatesResponse.json()
-          if (updatesData.updates && updatesData.updates.length > 0) {
-            setLatestUpdate(updatesData.updates[0])
-          }
-        }
-
-        // Get tasks using API route
-        const tasksResponse = await fetch('/api/tasks/get')
-        if (tasksResponse.ok) {
-          const tasksData = await tasksResponse.json()
-          // Filter for today's tasks
-          const today = new Date().toISOString().split('T')[0]
-          const todayTasks = tasksData.tasks?.filter((task: Task) => task.task_date === today) || []
-          setTasks(todayTasks)
+        setLatestUpdate(latestUpdate)
+        setTasks(tasks)
+        setCircleStats({
+          superstars: dashboardData.superstars,
+          updates: dashboardData.updates,
+          invite_code: inviteCode
+        })
+        
+        if (userProfile.role === 'caregiver') {
+          setPatientInfo(patientInfo)
+          setPatientMood(patientMood)
+          setPatientSymptoms(patientSymptoms)
+        } else if (userProfile.role === 'patient' && symptomsEntries.length > 0) {
+          setSymptoms(symptomsEntries[0])
         }
 
         // Get recent gifts
@@ -300,8 +294,6 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!user?.circle_id) return
 
-    console.log('🔄 Setting up real-time subscriptions for circle:', user.circle_id)
-
     // Subscribe to tasks changes
     const tasksChannel = supabase
       .channel('dashboard-tasks')
@@ -311,7 +303,6 @@ export default function DashboardPage() {
         table: 'tasks',
         filter: `circle_id=eq.${user.circle_id}`
       }, (payload) => {
-        console.log('📋 Task change detected:', payload.eventType, payload.new)
         
         // Refresh tasks data
         fetch('/api/tasks/get')

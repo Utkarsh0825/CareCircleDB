@@ -4,22 +4,16 @@ import { createAdminClient } from '@/lib/supabase/admin'
 
 export async function POST(request: NextRequest) {
   try {
-    console.log('=== TASKS/CREATE API CALLED ===')
-    
     const supabase = await createClient()
     const adminSupabase = createAdminClient()
 
     const { data: { user }, error: authError } = await supabase.auth.getUser()
-    console.log('Auth user:', { user: user?.id, error: authError })
     
     if (authError || !user) {
-      console.log('Error: User not authenticated')
       return NextResponse.json({ error: 'User not authenticated' }, { status: 401 })
     }
 
     const body = await request.json()
-    console.log('Task creation request body:', body)
-
     const { title, category, details, task_date, start_time, end_time, location, max_slots } = body
 
     if (!title || !task_date) {
@@ -34,7 +28,6 @@ export async function POST(request: NextRequest) {
       .single()
 
     if (profileError) {
-      console.error('Profile fetch error:', profileError)
       return NextResponse.json({ error: 'Failed to fetch user profile' }, { status: 500 })
     }
 
@@ -63,8 +56,6 @@ export async function POST(request: NextRequest) {
       status: 'active'
     }
 
-    console.log('Creating task with data:', taskData)
-
     const { data: newTask, error: createError } = await adminSupabase
       .from('tasks')
       .insert(taskData)
@@ -72,11 +63,9 @@ export async function POST(request: NextRequest) {
       .single()
 
     if (createError) {
-      console.error('Task creation error:', createError)
       return NextResponse.json({ error: 'Failed to create task', details: createError.message }, { status: 500 })
     }
 
-    console.log('=== TASK CREATED SUCCESSFULLY ===', newTask)
     return NextResponse.json({ success: true, task: newTask })
 
   } catch (error) {
