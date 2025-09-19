@@ -434,7 +434,7 @@ export default function CalendarPage() {
                 </DialogHeader>
                 <form onSubmit={handleCreateTask} className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="title">Task Title</Label>
+                    <Label htmlFor="title">Task Title <span className="text-red-500">*</span></Label>
                     <Input
                       id="title"
                       value={newTask.title}
@@ -462,7 +462,7 @@ export default function CalendarPage() {
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="task_date">Date</Label>
+                      <Label htmlFor="task_date">Date <span className="text-red-500">*</span></Label>
                       <Input
                         id="task_date"
                         type="date"
@@ -490,7 +490,7 @@ export default function CalendarPage() {
 
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="start_time">Start Time</Label>
+                      <Label htmlFor="start_time">Start Time (Optional)</Label>
                       <Input
                         id="start_time"
                         type="time"
@@ -499,7 +499,7 @@ export default function CalendarPage() {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="end_time">End Time</Label>
+                      <Label htmlFor="end_time">End Time (Optional)</Label>
                       <Input
                         id="end_time"
                         type="time"
@@ -510,7 +510,7 @@ export default function CalendarPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="location">Location</Label>
+                    <Label htmlFor="location">Location (Optional)</Label>
                     <Input
                       id="location"
                       value={newTask.location}
@@ -519,7 +519,7 @@ export default function CalendarPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="details">Details</Label>
+                    <Label htmlFor="details">Details (Optional)</Label>
                     <Textarea
                       id="details"
                       value={newTask.details}
