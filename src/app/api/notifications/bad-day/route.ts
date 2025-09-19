@@ -4,14 +4,22 @@ import { createAdminClient } from "@/lib/supabase/admin"
 
 export async function POST(request: Request) {
   try {
+    console.log('=== BAD DAY NOTIFICATION API CALLED ===')
+    
     const supabase = createClient()
     const { data: { user }, error: userErr } = await supabase.auth.getUser()
+    console.log('Auth user:', { user: user?.id, error: userErr })
+    
     if (userErr || !user || !user.id) {
+      console.log('Error: User not authenticated')
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 })
     }
 
     const body = await request.json().catch(() => ({})) as { mood?: string }
+    console.log('Request body:', body)
+    
     if (!body.mood) {
+      console.log('Error: No mood provided')
       return NextResponse.json({ message: "mood is required" }, { status: 400 })
     }
 

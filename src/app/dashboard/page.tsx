@@ -348,12 +348,24 @@ export default function DashboardPage() {
   }
 
   const submitMood = async (mood: string) => {
-    if (!user?.circle_id) return
+    console.log('=== MOOD SUBMISSION STARTED ===', { mood, user: user?.id, circle_id: user?.circle_id })
+    
+    if (!user?.circle_id) {
+      console.log('No circle_id found')
+      alert('Error: No circle found. Please refresh the page.')
+      return
+    }
+    
     setMoodSubmitting(true)
     try {
       const { data: { user: authUser } } = await supabase.auth.getUser()
-      if (!authUser) return
+      if (!authUser) {
+        console.log('No auth user found')
+        alert('Error: Not authenticated. Please sign in again.')
+        return
+      }
       
+      console.log('Saving mood to database...')
       const response = await fetch('/api/mood/entries', {
         method: 'POST',
         headers: {
@@ -365,36 +377,48 @@ export default function DashboardPage() {
         }),
       })
 
+      console.log('Mood save response:', response.status, response.ok)
+      
       if (!response.ok) {
         const errorData = await response.json()
         console.error('Failed to save mood:', errorData)
+        alert(`Failed to save mood: ${errorData.error || 'Unknown error'}`)
         return
       }
       
       setSelectedMood(mood)
+      console.log('Mood saved successfully, selectedMood set to:', mood)
       
       // Trigger email if tough or bad
       if (mood === 'tough' || mood === 'bad') {
+        console.log('Triggering bad day alert for mood:', mood)
         const alertResponse = await fetch('/api/notifications/bad-day', { 
           method: 'POST', 
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ mood }) 
         })
         
+        console.log('Bad day alert response:', alertResponse.status, alertResponse.ok)
+        
         if (alertResponse.ok) {
           const alertData = await alertResponse.json()
+          console.log('Alert data:', alertData)
           alert(`✅ Your care circle has been notified! Emails sent to ${alertData.sent} caregivers.`)
         } else {
-          alert('⚠️ Mood saved, but there was an issue sending notifications to your care circle.')
+          const errorData = await alertResponse.json()
+          console.error('Bad day alert failed:', errorData)
+          alert(`⚠️ Mood saved, but there was an issue sending notifications: ${errorData.message || 'Unknown error'}`)
         }
       } else {
+        console.log('Regular mood, no alert needed')
         alert('✅ Mood saved successfully!')
       }
     } catch (error) {
       console.error('Error submitting mood:', error)
-      alert('Failed to submit mood')
+      alert(`Failed to submit mood: ${error}`)
     } finally {
       setMoodSubmitting(false)
+      console.log('=== MOOD SUBMISSION COMPLETED ===')
     }
   }
 
