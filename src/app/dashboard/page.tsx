@@ -636,11 +636,11 @@ export default function DashboardPage() {
                               <div className="space-y-4">
                                 <div className="flex items-center gap-4">
                                   <div className="text-4xl">
-                                    {moodOptions.find(m => m.value === patientMood.mood)?.emoji || '😐'}
+                                    {moodOptions.find(m => m.value === patientMood.status)?.emoji || '😐'}
                                   </div>
                                   <div>
                                     <div className="text-lg font-semibold">
-                                      {moodOptions.find(m => m.value === patientMood.mood)?.label || 'Unknown'}
+                                      {moodOptions.find(m => m.value === patientMood.status)?.label || 'Unknown'}
                                     </div>
                                     <div className="text-sm text-muted-foreground">
                                       {new Date(patientMood.created_at).toLocaleDateString()} at {new Date(patientMood.created_at).toLocaleTimeString()}
@@ -652,7 +652,7 @@ export default function DashboardPage() {
                                     <p className="text-sm text-gray-700">{patientMood.notes}</p>
                                   </div>
                                 )}
-                                {(patientMood.mood === 'tough' || patientMood.mood === 'bad') && (
+                                {(patientMood.status === 'tough' || patientMood.status === 'bad') && (
                                   <div className="bg-red-50 border border-red-200 rounded-lg p-3">
                                     <div className="flex items-center gap-2">
                                       <AlertCircle className="h-4 w-4 text-red-600" />

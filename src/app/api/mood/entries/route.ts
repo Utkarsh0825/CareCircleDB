@@ -40,8 +40,7 @@ export async function POST(request: NextRequest) {
       .insert({
         circle_id: userProfile.circle_id,
         patient_id: user.id,
-        mood: mood,
-        notes: notes || null,
+        status: mood,
       })
       .select()
       .single()
