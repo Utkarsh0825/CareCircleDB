@@ -106,7 +106,7 @@ export default function DashboardPage() {
   const [latestUpdate, setLatestUpdate] = useState<PatientUpdate | null>(null)
   const [tasks, setTasks] = useState<Task[]>([])
   const [gifts, setGifts] = useState<Gift[]>([])
-  const [stats, setStats] = useState<CircleStats>({ superstars: 0, updates: 0, invite_code: "" })
+  const [circleStats, setCircleStats] = useState<CircleStats>({ superstars: 0, updates: 0, invite_code: "" })
   const [loading, setLoading] = useState(true)
   const router = useRouter()
   const supabase = createClient()
@@ -159,7 +159,7 @@ export default function DashboardPage() {
         })
         
         if (userProfile.role === 'caregiver') {
-          setPatientInfo(patientInfo)
+          setPatient(patientInfo)
           setPatientMood(patientMood)
           setPatientSymptoms(patientSymptoms)
         } else if (userProfile.role === 'patient' && symptomsEntries.length > 0) {
@@ -186,99 +186,7 @@ export default function DashboardPage() {
           })))
         }
 
-        // Get dashboard data using API route
-        const dashboardResponse = await fetch('/api/dashboard/data')
-        if (!dashboardResponse.ok) {
-          console.error('Failed to fetch dashboard data')
-          return
-        }
-        
-        const dashboardData = await dashboardResponse.json()
-        if (!dashboardData.success) {
-          console.error('Dashboard data error:', dashboardData.error)
-          return
-        }
 
-        const { caregiversCount: superstarsCount, updatesCount } = dashboardData.data
-
-        // Get circle invite code
-        const circleResponse = await fetch('/api/circles/invite-code')
-        if (!circleResponse.ok) {
-          console.error('Failed to fetch invite code')
-          return
-        }
-        
-        const circleData = await circleResponse.json()
-        if (!circleData.success) {
-          console.error('Circle data error:', circleData.error)
-          return
-        }
-
-        setStats({
-          superstars: superstarsCount || 0,
-          updates: updatesCount || 0,
-          invite_code: circleData?.invite_code || ""
-        })
-
-        // Get patient info for caregivers using API route
-        if (userProfile.role === 'caregiver') {
-          try {
-            const patientResponse = await fetch('/api/users/patient-info')
-            if (patientResponse.ok) {
-              const patientData = await patientResponse.json()
-              if (patientData.success && patientData.patient) {
-                setPatient(patientData.patient)
-              }
-            }
-            
-            // Get patient mood data
-            const moodResponse = await fetch('/api/patient/mood')
-            if (moodResponse.ok) {
-              const moodData = await moodResponse.json()
-              if (moodData.success) {
-                setPatientMood(moodData.mood)
-              }
-            }
-            
-            // Get patient symptoms data
-            const symptomsResponse = await fetch('/api/patient/symptoms')
-            if (symptomsResponse.ok) {
-              const symptomsData = await symptomsResponse.json()
-              if (symptomsData.success) {
-                setPatientSymptoms(symptomsData.symptoms)
-              }
-            }
-          } catch (error) {
-            console.error('Error fetching patient info:', error)
-          }
-        }
-
-        // Get today's symptom entry for patients
-        if (userProfile.role === 'patient') {
-          try {
-            const symptomsResponse = await fetch('/api/symptoms/entries')
-            if (symptomsResponse.ok) {
-              const symptomsData = await symptomsResponse.json()
-              if (symptomsData.success && symptomsData.entries.length > 0) {
-                const todayEntry = symptomsData.entries[0]
-                setSymptoms({
-                  nausea: todayEntry.nausea || 1,
-                  fatigue: todayEntry.fatigue || 1,
-                  pain: todayEntry.pain || 1,
-                  appetite: todayEntry.appetite || 1,
-                  sleep: todayEntry.sleep || 1,
-                  mood: todayEntry.mood || 1,
-                  energy: todayEntry.energy || 1,
-                  hair_loss: todayEntry.hair_loss || 1
-                })
-                setNotes(todayEntry.notes || "")
-                setIsSaved(true)
-              }
-            }
-          } catch (error) {
-            console.error('Error fetching symptoms:', error)
-          }
-        }
 
       } catch (error) {
         console.error('Error fetching dashboard data:', error)
@@ -509,7 +417,7 @@ export default function DashboardPage() {
   }
 
   const copyInviteCode = () => {
-    navigator.clipboard.writeText(stats.invite_code)
+    navigator.clipboard.writeText(circleStats.invite_code)
     alert('Invite code copied to clipboard!')
   }
 
@@ -1035,11 +943,11 @@ export default function DashboardPage() {
             <CardContent className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Superstars</span>
-                <span className="font-medium">{stats.superstars}</span>
+                <span className="font-medium">{circleStats.superstars}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">Updates</span>
-                <span className="font-medium">{stats.updates}</span>
+                <span className="font-medium">{circleStats.updates}</span>
               </div>
 
               {isPatient && (
@@ -1055,7 +963,7 @@ export default function DashboardPage() {
                     </Button>
                   </div>
                   <div className="bg-muted p-2 rounded text-center font-mono text-lg tracking-widest">
-                    {stats.invite_code}
+                    {circleStats.invite_code}
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">Share this code with family and friends</p>
                 </div>
