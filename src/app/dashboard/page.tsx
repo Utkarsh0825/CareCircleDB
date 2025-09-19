@@ -129,6 +129,10 @@ export default function DashboardPage() {
   // Mood check-in state
   const [selectedMood, setSelectedMood] = useState<string | null>(null)
   const [moodSubmitting, setMoodSubmitting] = useState(false)
+  
+  // Caregiver-specific state for viewing patient data
+  const [patientMood, setPatientMood] = useState<any>(null)
+  const [patientSymptoms, setPatientSymptoms] = useState<any>(null)
 
   useEffect(() => {
     const fetchDashboardData = async () => {
@@ -230,6 +234,24 @@ export default function DashboardPage() {
               const patientData = await patientResponse.json()
               if (patientData.success && patientData.patient) {
                 setPatient(patientData.patient)
+              }
+            }
+            
+            // Get patient mood data
+            const moodResponse = await fetch('/api/patient/mood')
+            if (moodResponse.ok) {
+              const moodData = await moodResponse.json()
+              if (moodData.success) {
+                setPatientMood(moodData.mood)
+              }
+            }
+            
+            // Get patient symptoms data
+            const symptomsResponse = await fetch('/api/patient/symptoms')
+            if (symptomsResponse.ok) {
+              const symptomsData = await symptomsResponse.json()
+              if (symptomsData.success) {
+                setPatientSymptoms(symptomsData.symptoms)
               }
             }
           } catch (error) {
@@ -353,11 +375,20 @@ export default function DashboardPage() {
       
       // Trigger email if tough or bad
       if (mood === 'tough' || mood === 'bad') {
-        await fetch('/api/notifications/bad-day', { 
+        const alertResponse = await fetch('/api/notifications/bad-day', { 
           method: 'POST', 
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ mood }) 
         })
+        
+        if (alertResponse.ok) {
+          const alertData = await alertResponse.json()
+          alert(`✅ Your care circle has been notified! Emails sent to ${alertData.sent} caregivers.`)
+        } else {
+          alert('⚠️ Mood saved, but there was an issue sending notifications to your care circle.')
+        }
+      } else {
+        alert('✅ Mood saved successfully!')
       }
     } catch (error) {
       console.error('Error submitting mood:', error)
@@ -564,13 +595,115 @@ export default function DashboardPage() {
             </Card>
                       )}
 
+                      {/* Patient Mood View - Only for Caregivers */}
+                      {!isPatient && patient && (
+                        <Card className="border-border/50">
+                          <CardHeader>
+                            <CardTitle className="flex items-center gap-2">
+                              <Heart className="h-5 w-5" />
+                              How is {patient.display_name} feeling today?
+                            </CardTitle>
+                            <CardDescription>
+                              Latest mood check-in from the patient
+                            </CardDescription>
+                          </CardHeader>
+                          <CardContent>
+                            {patientMood ? (
+                              <div className="space-y-4">
+                                <div className="flex items-center gap-4">
+                                  <div className="text-4xl">
+                                    {moodOptions.find(m => m.value === patientMood.mood)?.emoji || '😐'}
+                                  </div>
+                                  <div>
+                                    <div className="text-lg font-semibold">
+                                      {moodOptions.find(m => m.value === patientMood.mood)?.label || 'Unknown'}
+                                    </div>
+                                    <div className="text-sm text-muted-foreground">
+                                      {new Date(patientMood.created_at).toLocaleDateString()} at {new Date(patientMood.created_at).toLocaleTimeString()}
+                                    </div>
+                                  </div>
+                                </div>
+                                {patientMood.notes && (
+                                  <div className="bg-gray-50 p-3 rounded-lg">
+                                    <p className="text-sm text-gray-700">{patientMood.notes}</p>
+                                  </div>
+                                )}
+                                {(patientMood.mood === 'tough' || patientMood.mood === 'bad') && (
+                                  <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+                                    <div className="flex items-center gap-2">
+                                      <AlertCircle className="h-4 w-4 text-red-600" />
+                                      <span className="text-sm font-medium text-red-800">
+                                        Support Alert: {patient.display_name} is having a difficult day
+                                      </span>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <div className="text-center py-8">
+                                <div className="text-4xl mb-2">😐</div>
+                                <p className="text-muted-foreground">
+                                  {patient.display_name} hasn't logged their mood yet today
+                                </p>
+                              </div>
+                            )}
+                          </CardContent>
+                        </Card>
+                      )}
+
                       {/* Patient Symptoms View - Only for Caregivers */}
-                      {!isPatient && patient && user && (
-                        <PatientSymptomsView
-                          circleId={user.circle_id}
-                          patientUserId={patient.id}
-                          patientName={patient.display_name}
-                        />
+                      {!isPatient && patient && (
+                        <Card className="border-border/50">
+                          <CardHeader>
+                            <CardTitle className="flex items-center gap-2">
+                              <TrendingUp className="h-5 w-5" />
+                              {patient.display_name}'s Daily Symptoms
+                            </CardTitle>
+                            <CardDescription>
+                              Latest symptom tracking from the patient
+                            </CardDescription>
+                          </CardHeader>
+                          <CardContent>
+                            {patientSymptoms ? (
+                              <div className="space-y-4">
+                                <div className="text-sm text-muted-foreground mb-4">
+                                  Last updated: {new Date(patientSymptoms.entry_date).toLocaleDateString()}
+                                </div>
+                                
+                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                                  {SYMPTOMS_CONFIG.map((symptom) => {
+                                    const value = patientSymptoms[symptom.key] || 1
+                                    return (
+                                      <div key={symptom.key} className="text-center">
+                                        <div className="text-2xl mb-1">{symptom.emoji}</div>
+                                        <div className="font-medium text-sm">{symptom.label}</div>
+                                        <div className={`inline-flex items-center justify-center w-8 h-8 rounded-full text-sm font-medium ${getSymptomColor(value)} ${getSymptomTextColor(value)}`}>
+                                          {value}
+                                        </div>
+                                        <div className="text-xs text-muted-foreground mt-1">
+                                          {RATING_LABELS[value - 1]}
+                                        </div>
+                                      </div>
+                                    )
+                                  })}
+                                </div>
+                                
+                                {patientSymptoms.notes && (
+                                  <div className="bg-gray-50 p-3 rounded-lg">
+                                    <p className="text-sm text-gray-700">{patientSymptoms.notes}</p>
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <div className="text-center py-8">
+                                <div className="text-4xl mb-2">📊</div>
+                                <p className="text-muted-foreground">
+                                  {patient.display_name} hasn't logged any symptoms yet today
+                                </p>
+                              </div>
+                            )}
+                          </CardContent>
+                        </Card>
                       )}
 
                       {/* Latest Update - Only for Caregivers */}
