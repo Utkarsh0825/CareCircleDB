@@ -273,23 +273,27 @@ export default function CalendarPage() {
     console.log('Full newTask object:', newTask)
 
     try {
-      const { error } = await supabase
-        .from('tasks')
-        .insert({
-          circle_id: user.circle_id,
-          created_by: user.id,
+      const response = await fetch('/api/tasks/create', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
           title: newTask.title,
           category: newTask.category,
-          description: newTask.details,
+          details: newTask.details,
           task_date: newTask.task_date,
-          start_time: newTask.start_time || null,
-          end_time: newTask.end_time || null,
-          location: newTask.location || null,
-          max_slots: newTask.max_slots,
-          claimed_slots: 0
-        })
+          start_time: newTask.start_time,
+          end_time: newTask.end_time,
+          location: newTask.location,
+          max_slots: newTask.max_slots
+        }),
+      })
 
-      if (error) throw error
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || 'Failed to create task')
+      }
 
       setNewTask({
         title: '',
@@ -321,7 +325,7 @@ export default function CalendarPage() {
       setTasks(tasksData || [])
     } catch (error) {
       console.error('Error creating task:', error)
-      alert('Failed to create task')
+      alert(`Failed to create task: ${error.message}`)
     } finally {
       setSaving(false)
     }

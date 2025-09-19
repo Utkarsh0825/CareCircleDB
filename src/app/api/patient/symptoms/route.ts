@@ -6,7 +6,7 @@ export async function GET(request: NextRequest) {
   try {
     console.log('=== PATIENT/SYMPTOMS API CALLED ===')
     
-    const supabase = createClient()
+    const supabase = await createClient()
     const adminSupabase = createAdminClient()
 
     const { data: { user }, error: authError } = await supabase.auth.getUser()

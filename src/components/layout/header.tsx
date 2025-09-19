@@ -49,7 +49,7 @@ export function Header({ user, patient, onSignOut }: HeaderProps) {
                 <span className="text-muted-foreground">Signed in as:</span>
                 <span className="font-medium">{user.display_name}</span>
                 <span className="px-2 py-1 bg-muted rounded-md text-xs font-medium">
-                  {user.role}
+                  {user.role === 'patient' ? 'Patient' : 'Caregiver'}
                 </span>
               </div>
 
@@ -57,7 +57,7 @@ export function Header({ user, patient, onSignOut }: HeaderProps) {
               <div className="md:hidden flex items-center space-x-1 text-sm">
                 <span className="font-medium truncate max-w-20">{user.display_name}</span>
                 <span className="px-1.5 py-0.5 bg-muted rounded text-xs font-medium">
-                  {user.role}
+                  {user.role === 'patient' ? 'Patient' : 'Caregiver'}
                 </span>
               </div>
 
