@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import { Calendar, CalendarDays, Clock, MapPin, Users, Plus, Download, HelpCircle, AlertTriangle } from 'lucide-react'
+import { Calendar, CalendarDays, Clock, MapPin, Users, Plus, Download, HelpCircle, AlertTriangle, Edit, Trash2, CheckCircle } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { createClient } from '@/lib/supabase/client'
 import { format, addDays, addWeeks, addMonths, addYears, subDays, subWeeks, subMonths, subYears, isSameDay, parseISO, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, eachDayOfInterval, eachWeekOfInterval, eachMonthOfInterval, isToday, isSameMonth, isSameYear } from 'date-fns'
@@ -332,38 +332,23 @@ export default function CalendarPage() {
   }
 
   const handleClaimTask = async (taskId: string) => {
-    if (!user?.circle_id) return
-
     try {
-      const { error } = await supabase
-        .from('task_claims')
-        .insert({
-          task_id: taskId,
-          claimed_by: user.id,
-          claimed_at: new Date().toISOString()
-        })
+      const response = await fetch('/api/tasks/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ task_id: taskId })
+      })
 
-      if (error) throw error
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || 'Failed to claim task')
+      }
 
-      // Refresh tasks
-      const { data: tasksData } = await supabase
-        .from('tasks')
-        .select(`
-          *,
-          task_claims:task_claims(
-            id,
-            claimed_by,
-            claimed_at,
-            user:users!task_claims_claimed_by_fkey(display_name)
-          )
-        `)
-        .eq('circle_id', user.circle_id)
-        .order('task_date', { ascending: true })
-
-      setTasks(tasksData || [])
+      alert('Task claimed successfully!')
+      await fetchTasks()
     } catch (error) {
       console.error('Error claiming task:', error)
-      alert('Failed to claim task')
+      alert(error.message || 'Failed to claim task')
     }
   }
 
@@ -421,6 +406,53 @@ export default function CalendarPage() {
     const task = tasks.find(t => t.id === taskId)
     if (!task) return 0
     return task.max_slots - (task.task_claims?.length || 0)
+  }
+
+  const handleUpdateTask = async (taskId: string, updatedData: any) => {
+    try {
+      const response = await fetch('/api/tasks/update', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          task_id: taskId,
+          ...updatedData
+        })
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || 'Failed to update task')
+      }
+
+      alert('Task updated successfully!')
+      await fetchTasks()
+    } catch (error) {
+      console.error('Error updating task:', error)
+      alert(error.message || 'Failed to update task')
+    }
+  }
+
+  const handleDeleteTask = async (taskId: string) => {
+    if (!confirm('Are you sure you want to delete this task? This will notify all caregivers who have claimed it.')) {
+      return
+    }
+
+    try {
+      const response = await fetch(`/api/tasks/delete?task_id=${taskId}`, {
+        method: 'DELETE'
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || 'Failed to delete task')
+      }
+
+      alert('Task deleted successfully!')
+      await fetchTasks()
+    } catch (error) {
+      console.error('Error deleting task:', error)
+      alert(error.message || 'Failed to delete task')
+    }
   }
 
   // Calendar navigation functions
@@ -921,24 +953,56 @@ export default function CalendarPage() {
                           </div>
 
                           <div className="flex gap-2">
-                            {isClaimed ? (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleUnclaimTask(task.id)}
-                                className="w-auto"
-                              >
-                                Unclaim Task
-                              </Button>
+                            {user?.role === 'patient' ? (
+                              // Patient can edit and delete tasks
+                              <>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    // TODO: Open edit dialog
+                                    const newTitle = prompt('Edit task title:', task.title)
+                                    if (newTitle && newTitle !== task.title) {
+                                      handleUpdateTask(task.id, { title: newTitle })
+                                    }
+                                  }}
+                                  className="w-auto"
+                                >
+                                  <Edit className="h-4 w-4 mr-1" />
+                                  Edit
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleDeleteTask(task.id)}
+                                  className="w-auto text-red-600 hover:text-red-700"
+                                >
+                                  <Trash2 className="h-4 w-4 mr-1" />
+                                  Delete
+                                </Button>
+                              </>
                             ) : (
-                              <Button
-                                id="claim-task-example"
-                                onClick={() => handleClaimTask(task.id)}
-                                disabled={availableSlots === 0}
-                                className="w-auto"
-                              >
-                                Claim Task
-                              </Button>
+                              // Caregivers can claim/unclaim tasks
+                              isClaimed ? (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleUnclaimTask(task.id)}
+                                  className="w-auto"
+                                >
+                                  Unclaim Task
+                                </Button>
+                              ) : (
+                                <Button
+                                  id="claim-task-example"
+                                  onClick={() => handleClaimTask(task.id)}
+                                  disabled={availableSlots === 0}
+                                  className="w-auto"
+                                >
+                                  <CheckCircle className="h-4 w-4 mr-1" />
+                                  Claim Task
+                                </Button>
+                              )
                             )}
                           </div>
                         </div>
