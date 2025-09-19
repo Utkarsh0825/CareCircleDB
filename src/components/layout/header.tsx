@@ -11,10 +11,14 @@ interface HeaderProps {
     display_name: string
     role: string
   } | null
+  patient?: {
+    display_name: string
+    role: string
+  } | null
   onSignOut?: () => void
 }
 
-export function Header({ user, onSignOut }: HeaderProps) {
+export function Header({ user, patient, onSignOut }: HeaderProps) {
   return (
     <header className="sticky top-0 z-50 w-full bg-primary/10 border-b border-primary/20">
       <div className="mx-auto max-w-7xl flex h-16 items-center justify-between px-6">
@@ -29,7 +33,7 @@ export function Header({ user, onSignOut }: HeaderProps) {
               <>
                 <span className="text-lg text-muted-foreground hidden sm:inline">•</span>
                 <span className="text-lg text-muted-foreground hidden sm:inline">
-                        {user.display_name}&apos;s Care Circle
+                  {patient ? `${patient.display_name}'s Care Circle` : `${user.display_name}'s Care Circle`}
                 </span>
               </>
             )}

@@ -13,12 +13,18 @@ interface User {
   circle_id: string | null
 }
 
+interface Patient {
+  display_name: string
+  role: string
+}
+
 export default function DashboardLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
   const [user, setUser] = useState<User | null>(null)
+  const [patient, setPatient] = useState<Patient | null>(null)
   const [loading, setLoading] = useState(true)
   const router = useRouter()
   const supabase = createClient()
@@ -56,6 +62,20 @@ export default function DashboardLayout({
         const userProfile = profileData.user
 
         setUser(userProfile)
+
+        // Fetch patient information for the circle name
+        try {
+          const patientResponse = await fetch('/api/circles/patient-info')
+          if (patientResponse.ok) {
+            const patientData = await patientResponse.json()
+            if (patientData.success && patientData.patient) {
+              setPatient(patientData.patient)
+            }
+          }
+        } catch (error) {
+          console.error('Error fetching patient info:', error)
+          // Don't fail the whole layout if patient info fails
+        }
       } catch (error) {
         console.error('Error fetching user:', error)
         router.push('/auth/signin')
@@ -89,7 +109,7 @@ export default function DashboardLayout({
 
   return (
     <div className="min-h-screen bg-background">
-      <Header user={user} onSignOut={handleSignOut} />
+      <Header user={user} patient={patient} onSignOut={handleSignOut} />
       <div className="flex">
         <Sidebar />
         <main className="flex-1 p-4 md:p-6">
