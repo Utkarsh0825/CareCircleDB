@@ -4,7 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 
 export async function POST(request: NextRequest) {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
     const adminSupabase = createAdminClient()
 
     const { data: { user }, error: authError } = await supabase.auth.getUser()
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
     const adminSupabase = createAdminClient()
 
     const { data: { user }, error: authError } = await supabase.auth.getUser()

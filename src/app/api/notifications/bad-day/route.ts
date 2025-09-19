@@ -6,7 +6,7 @@ export async function POST(request: Request) {
   try {
     console.log('=== BAD DAY NOTIFICATION API CALLED ===')
     
-    const supabase = createClient()
+    const supabase = await createClient()
     const { data: { user }, error: userErr } = await supabase.auth.getUser()
     console.log('Auth user:', { user: user?.id, error: userErr })
     
@@ -52,15 +52,16 @@ export async function POST(request: Request) {
       try {
         const emailContent = createBadDayEmailHTML(profile.display_name, body.mood)
         
-        const emailResponse = await fetch('/api/email/send', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            to: caregiver.email,
-            subject: `${profile.display_name} needs extra support today`,
-            content: emailContent
-          })
-        })
+                    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
+                    const emailResponse = await fetch(`${baseUrl}/api/email/send`, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        to: caregiver.email,
+                        subject: `${profile.display_name} needs extra support today`,
+                        content: emailContent
+                      })
+                    })
 
         if (emailResponse.ok) {
           emailResults.push({ caregiver: caregiver.display_name, status: 'sent' })
