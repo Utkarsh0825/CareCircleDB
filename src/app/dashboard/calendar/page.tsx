@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Calendar, CalendarDays, Clock, MapPin, Users, Plus, Download, HelpCircle, AlertTriangle, Edit, Trash2, CheckCircle } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { useToast } from '@/hooks/use-toast'
 import { createClient } from '@/lib/supabase/client'
 import { format, addDays, addWeeks, addMonths, addYears, subDays, subWeeks, subMonths, subYears, isSameDay, parseISO, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear, eachDayOfInterval, eachWeekOfInterval, eachMonthOfInterval, isToday, isSameMonth, isSameYear } from 'date-fns'
 import { formatDateForDB, taskDateMatchesCalendarDate } from '@/lib/utils'
@@ -63,6 +64,7 @@ export default function CalendarPage() {
   const [saving, setSaving] = useState(false)
   const searchParams = useSearchParams()
   const supabase = createClient()
+  const { toast } = useToast()
   
   const [newTask, setNewTask] = useState({
     title: '',
@@ -344,11 +346,19 @@ export default function CalendarPage() {
         throw new Error(errorData.error || 'Failed to claim task')
       }
 
-      alert('Task claimed successfully!')
-      await fetchTasks()
+      toast({
+        title: "Task Claimed!",
+        description: "You have successfully claimed this task.",
+        variant: "success"
+      })
+      await fetchData()
     } catch (error) {
       console.error('Error claiming task:', error)
-      alert(error.message || 'Failed to claim task')
+      toast({
+        title: "Error",
+        description: error.message || 'Failed to claim task',
+        variant: "destructive"
+      })
     }
   }
 
@@ -425,7 +435,7 @@ export default function CalendarPage() {
       }
 
       alert('Task updated successfully!')
-      await fetchTasks()
+      await fetchData()
     } catch (error) {
       console.error('Error updating task:', error)
       alert(error.message || 'Failed to update task')
@@ -448,7 +458,7 @@ export default function CalendarPage() {
       }
 
       alert('Task deleted successfully!')
-      await fetchTasks()
+      await fetchData()
     } catch (error) {
       console.error('Error deleting task:', error)
       alert(error.message || 'Failed to delete task')
