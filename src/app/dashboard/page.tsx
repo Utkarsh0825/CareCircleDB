@@ -133,8 +133,8 @@ export default function DashboardPage() {
   const [moodSubmitting, setMoodSubmitting] = useState(false)
   
   // Caregiver-specific state for viewing patient data
-  const [patientMood, setPatientMood] = useState<Record<string, unknown> | null>(null)
-  const [patientSymptoms, setPatientSymptoms] = useState<Record<string, unknown> | null>(null)
+  const [patientMood, setPatientMood] = useState<any>(null)
+  const [patientSymptoms, setPatientSymptoms] = useState<any>(null)
 
   useEffect(() => {
     const fetchDashboardData = async () => {
@@ -180,10 +180,8 @@ export default function DashboardPage() {
           .limit(5)
 
         if (giftsData) {
-          setGifts(giftsData.map((gift: Record<string, unknown>) => ({
-            id: gift.id as string,
-            amount: gift.amount as number,
-            created_at: gift.created_at as string,
+          setGifts(giftsData.map(gift => ({
+            ...gift,
             sender: Array.isArray(gift.sender) 
               ? gift.sender[0] 
               : gift.sender
@@ -312,33 +310,30 @@ export default function DashboardPage() {
         schema: 'public',
         table: 'gifts',
         filter: `circle_id=eq.${user.circle_id}`
-      }, async (payload) => {
+      }, (payload) => {
         console.log('💰 New gift detected:', payload.new)
         
         // Refresh gifts data
-        try {
-          const { data: giftsData } = await supabase
-            .from('gifts')
-            .select(`
-              id, amount, created_at,
-              sender:users!gifts_sender_id_fkey(display_name)
-            `)
-            .eq('circle_id', user.circle_id)
-            .order('created_at', { ascending: false })
-            .limit(5)
-          if (giftsData) {
-            setGifts(giftsData.map((gift: Record<string, unknown>) => ({
-              id: gift.id as string,
-              amount: gift.amount as number,
-              created_at: gift.created_at as string,
-              sender: Array.isArray(gift.sender) 
-                ? gift.sender[0] 
-                : gift.sender
-            })))
-          }
-        } catch (err) {
-          console.error('Error refreshing gifts:', err)
-        }
+        supabase
+          .from('gifts')
+          .select(`
+            id, amount, created_at,
+            sender:users!gifts_sender_id_fkey(display_name)
+          `)
+          .eq('circle_id', user.circle_id)
+          .order('created_at', { ascending: false })
+          .limit(5)
+          .then(({ data: giftsData }) => {
+            if (giftsData) {
+              setGifts(giftsData.map(gift => ({
+                ...gift,
+                sender: Array.isArray(gift.sender) 
+                  ? gift.sender[0] 
+                  : gift.sender
+              })))
+            }
+          })
+          .catch(err => console.error('Error refreshing gifts:', err))
       })
       .subscribe()
 
@@ -760,15 +755,15 @@ export default function DashboardPage() {
                                       {moodOptions.find(m => m.value === patientMood.status)?.label || 'Unknown'}
                                     </div>
                                     <div className="text-sm text-muted-foreground">
-                                      {new Date((patientMood as Record<string, unknown>).created_at as string).toLocaleDateString()} at {new Date((patientMood as Record<string, unknown>).created_at as string).toLocaleTimeString()}
+                                      {new Date(patientMood.created_at).toLocaleDateString()} at {new Date(patientMood.created_at).toLocaleTimeString()}
                                     </div>
                                   </div>
                                 </div>
-                                {(patientMood as Record<string, unknown>).notes ? (
+                                {patientMood.notes && (
                                   <div className="bg-gray-50 p-3 rounded-lg">
-                                    <p className="text-sm text-gray-700">{(patientMood as Record<string, unknown>).notes as string}</p>
+                                    <p className="text-sm text-gray-700">{patientMood.notes}</p>
                                   </div>
-                                ) : null}
+                                )}
                                 {(patientMood.status === 'tough' || patientMood.status === 'bad') && (
                                   <div className="bg-red-50 border border-red-200 rounded-lg p-3">
                                     <div className="flex items-center gap-2">
@@ -784,7 +779,7 @@ export default function DashboardPage() {
                               <div className="text-center py-8">
                                 <div className="text-4xl mb-2">😐</div>
                                 <p className="text-muted-foreground">
-                                  {patient.display_name} hasn&apos;t logged their mood yet today
+                                  {patient.display_name} hasn't logged their mood yet today
                                 </p>
                               </div>
                             )}
@@ -798,7 +793,7 @@ export default function DashboardPage() {
                           <CardHeader>
                             <CardTitle className="flex items-center gap-2">
                               <TrendingUp className="h-5 w-5" />
-                              {patient.display_name}&apos;s Daily Symptoms
+                              {patient.display_name}'s Daily Symptoms
                             </CardTitle>
                             <CardDescription>
                               Latest symptom tracking from the patient
@@ -808,12 +803,12 @@ export default function DashboardPage() {
                             {patientSymptoms ? (
                               <div className="space-y-4">
                                 <div className="text-sm text-muted-foreground mb-4">
-                                  Last updated: {new Date((patientSymptoms as Record<string, unknown>).entry_date as string).toLocaleDateString()}
+                                  Last updated: {new Date(patientSymptoms.entry_date).toLocaleDateString()}
                                 </div>
                                 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                                   {SYMPTOMS_CONFIG.map((symptom) => {
-                                    const value = (patientSymptoms as Record<string, unknown>)[symptom.key] as number || 1
+                                    const value = patientSymptoms[symptom.key] || 1
                                     return (
                                       <div key={symptom.key} className="text-center">
                                         <div className="text-2xl mb-1">{symptom.emoji}</div>
@@ -829,17 +824,17 @@ export default function DashboardPage() {
                                   })}
                                 </div>
                                 
-                                {(patientSymptoms as Record<string, unknown>).notes ? (
+                                {patientSymptoms.notes && (
                                   <div className="bg-gray-50 p-3 rounded-lg">
-                                    <p className="text-sm text-gray-700">{(patientSymptoms as Record<string, unknown>).notes as string}</p>
+                                    <p className="text-sm text-gray-700">{patientSymptoms.notes}</p>
                                   </div>
-                                ) : null}
+                                )}
                               </div>
                             ) : (
                               <div className="text-center py-8">
                                 <div className="text-4xl mb-2">📊</div>
                                 <p className="text-muted-foreground">
-                                  {patient.display_name} hasn&apos;t logged any symptoms yet today
+                                  {patient.display_name} hasn't logged any symptoms yet today
                                 </p>
                               </div>
                             )}
@@ -994,7 +989,7 @@ export default function DashboardPage() {
                       Zelle Setup Needed
                     </h3>
                     <p className="text-sm text-orange-700 mb-3">
-                      {patient.display_name} hasn&apos;t set up their Zelle ID or QR code yet. 
+                      {patient.display_name} hasn't set up their Zelle ID or QR code yet. 
                       They need to add this information to receive gifts from the care circle.
                     </p>
                     <Button 

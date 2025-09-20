@@ -44,7 +44,7 @@ export default function SuperstarsPage() {
           .eq('id', authUser.id)
           .single()
 
-        if (!userProfile || !(userProfile as { circle_id?: string }).circle_id) return
+        if (!userProfile?.circle_id) return
 
         setUser(userProfile)
 
@@ -52,18 +52,18 @@ export default function SuperstarsPage() {
         const { data: circleData } = await supabase
           .from('circles')
           .select('invite_code')
-          .eq('id', (userProfile as { circle_id?: string }).circle_id!)
+          .eq('id', userProfile.circle_id)
           .single()
 
         if (circleData) {
-          setInviteCode((circleData as { invite_code?: string }).invite_code || '')
+          setInviteCode(circleData.invite_code)
         }
 
         // Get members
         const { data: membersData } = await supabase
           .from('users')
           .select('*')
-          .eq('circle_id', (userProfile as { circle_id?: string }).circle_id!)
+          .eq('circle_id', userProfile.circle_id)
           .eq('is_active', true)
           .order('created_at', { ascending: true })
 
@@ -140,21 +140,13 @@ export default function SuperstarsPage() {
     if (!user?.circle_id) return
 
     try {
-      // Deactivate member using API route
-      const response = await fetch('/api/users/profile', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          is_active: false
-        })
-      })
+      const { error } = await supabase
+        .from('users')
+        .update({ is_active: false })
+        .eq('id', memberId)
+        .eq('circle_id', user.circle_id)
 
-      if (!response.ok) {
-        const errorData = await response.json()
-        throw new Error(errorData.error || 'Failed to deactivate member')
-      }
+      if (error) throw error
 
       // Refresh members
       const { data: membersData } = await supabase

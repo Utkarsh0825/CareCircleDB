@@ -59,7 +59,7 @@ export default function PostPage() {
           .eq('id', authUser.id)
           .single()
 
-        if (!userProfile || !(userProfile as { circle_id?: string }).circle_id) return
+        if (!userProfile?.circle_id) return
 
         setUser(userProfile)
 
@@ -70,17 +70,13 @@ export default function PostPage() {
             id, content, type, mood, created_at,
             author:users!patient_updates_author_id_fkey(display_name, avatar_url)
           `)
-          .eq('circle_id', (userProfile as { circle_id?: string }).circle_id!)
+          .eq('circle_id', userProfile.circle_id)
           .order('created_at', { ascending: false })
           .limit(10)
 
         if (postsData) {
-          setRecentPosts(postsData.map((post: Record<string, unknown>) => ({
-            id: post.id as string,
-            content: post.content as string,
-            type: post.type as "update" | "gratitude" | "request",
-            mood: post.mood as "great" | "good" | "okay" | "tough" | "bad" | undefined,
-            created_at: post.created_at as string,
+          setRecentPosts(postsData.map(post => ({
+            ...post,
             author: Array.isArray(post.author) ? post.author[0] : post.author
           })))
         }
@@ -106,31 +102,25 @@ export default function PostPage() {
         schema: 'public',
         table: 'patient_updates',
         filter: `circle_id=eq.${user.circle_id}`
-      }, async (payload) => {
+      }, (payload) => {
         console.log('📝 New patient update detected:', payload.new)
         
         // Get author info for the new post
-        try {
-          const { data: authorData } = await supabase
-            .from('users')
-            .select('display_name, avatar_url')
-            .eq('id', payload.new.patient_id)
-            .single()
-          
-          if (authorData) {
-            const newPost = {
-              id: (payload.new as Record<string, unknown>).id as string,
-              content: (payload.new as Record<string, unknown>).content as string,
-              type: (payload.new as Record<string, unknown>).type as "update" | "gratitude" | "request",
-              mood: (payload.new as Record<string, unknown>).mood as "great" | "good" | "okay" | "tough" | "bad" | undefined,
-              created_at: (payload.new as Record<string, unknown>).created_at as string,
-              author: authorData
+        supabase
+          .from('users')
+          .select('display_name, avatar_url')
+          .eq('id', payload.new.patient_id)
+          .single()
+          .then(({ data: authorData }) => {
+            if (authorData) {
+              const newPost = {
+                ...payload.new,
+                author: authorData
+              }
+              setRecentPosts(prev => [newPost, ...prev.slice(0, 9)]) // Keep only 10 most recent
             }
-            setRecentPosts(prev => [newPost as Post, ...prev.slice(0, 9)]) // Keep only 10 most recent
-          }
-        } catch (err) {
-          console.error('Error fetching author info:', err)
-        }
+          })
+          .catch(err => console.error('Error fetching author info:', err))
       })
       .subscribe()
 
@@ -147,22 +137,18 @@ export default function PostPage() {
 
     setIsSubmitting(true)
     try {
-      const response = await fetch('/api/patient-updates/get', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
+      const { error } = await supabase
+        .from('patient_updates')
+        .insert({
+          circle_id: user.circle_id,
+          author_id: user.id,
           content: content.trim(),
           type: postType,
-          mood: postType === 'update' ? mood : null
+          mood: postType === 'update' ? mood : null,
+          created_at: new Date().toISOString()
         })
-      })
 
-      if (!response.ok) {
-        const errorData = await response.json()
-        throw new Error(errorData.error || 'Failed to create post')
-      }
+      if (error) throw error
 
       // Send bad day alert if mood is tough or bad
       if (postType === 'update' && (mood === 'tough' || mood === 'bad')) {
@@ -194,12 +180,8 @@ export default function PostPage() {
         .limit(10)
 
       if (postsData) {
-        setRecentPosts(postsData.map((post: Record<string, unknown>) => ({
-          id: post.id as string,
-          content: post.content as string,
-          type: post.type as "update" | "gratitude" | "request",
-          mood: post.mood as "great" | "good" | "okay" | "tough" | "bad" | undefined,
-          created_at: post.created_at as string,
+        setRecentPosts(postsData.map(post => ({
+          ...post,
           author: Array.isArray(post.author) ? post.author[0] : post.author
         })))
       }

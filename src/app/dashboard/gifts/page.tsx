@@ -11,8 +11,6 @@ interface Gift {
   id: string
   amount: number
   created_at: string
-  sender_id: string
-  circle_id: string
   sender: {
     display_name: string
   }
@@ -35,7 +33,7 @@ export default function GiftsPage() {
           .eq('id', user.id)
           .single()
 
-        if (!profile || !(profile as { circle_id?: string }).circle_id) return
+        if (!profile?.circle_id) return
 
         const { data: giftsData } = await supabase
           .from('gifts')
@@ -43,16 +41,12 @@ export default function GiftsPage() {
             id, amount, created_at,
             sender:users!gifts_sender_id_fkey(display_name)
           `)
-          .eq('circle_id', (profile as { circle_id?: string }).circle_id!)
+          .eq('circle_id', profile.circle_id)
           .order('created_at', { ascending: false })
 
         if (giftsData) {
-          setGifts(giftsData.map((gift: Record<string, unknown>) => ({
-            id: gift.id as string,
-            amount: gift.amount as number,
-            created_at: gift.created_at as string,
-            sender_id: gift.sender_id as string || '',
-            circle_id: gift.circle_id as string || '',
+          setGifts(giftsData.map(gift => ({
+            ...gift,
             sender: Array.isArray(gift.sender) ? gift.sender[0] : gift.sender
           })))
         }
@@ -79,9 +73,9 @@ export default function GiftsPage() {
           .eq('id', user.id)
           .single()
 
-        if (!profile || !(profile as { circle_id?: string }).circle_id) return
+        if (!profile?.circle_id) return
 
-        console.log('🔄 Setting up real-time subscriptions for gifts page:', (profile as { circle_id?: string }).circle_id)
+        console.log('🔄 Setting up real-time subscriptions for gifts page:', profile.circle_id)
 
         // Subscribe to gifts changes
         const giftsChannel = supabase
@@ -90,32 +84,26 @@ export default function GiftsPage() {
             event: 'INSERT',
             schema: 'public',
             table: 'gifts',
-            filter: `circle_id=eq.${(profile as { circle_id?: string }).circle_id}`
-          }, async (payload) => {
+            filter: `circle_id=eq.${profile.circle_id}`
+          }, (payload) => {
             console.log('💰 New gift detected:', payload.new)
             
             // Get sender info for the new gift
-            try {
-              const { data: senderData } = await supabase
-                .from('users')
-                .select('display_name')
-                .eq('id', payload.new.sender_id)
-                .single()
-              
-              if (senderData) {
-                const newGift: Gift = {
-                  id: payload.new.id,
-                  amount: payload.new.amount,
-                  created_at: payload.new.created_at,
-                  sender_id: payload.new.sender_id,
-                  circle_id: payload.new.circle_id,
-                  sender: senderData
+            supabase
+              .from('users')
+              .select('display_name')
+              .eq('id', payload.new.sender_id)
+              .single()
+              .then(({ data: senderData }) => {
+                if (senderData) {
+                  const newGift = {
+                    ...payload.new,
+                    sender: senderData
+                  }
+                  setGifts(prev => [newGift, ...prev])
                 }
-                setGifts(prev => [newGift, ...prev])
-              }
-            } catch (err) {
-              console.error('Error fetching sender info:', err)
-            }
+              })
+              .catch(err => console.error('Error fetching sender info:', err))
           })
           .subscribe()
 

@@ -154,7 +154,8 @@ function toast({ ...props }: Toast) {
     toast: {
       ...props,
       id,
-      onChange: (open) => {
+      open: true,
+      onOpenChange: (open) => {
         if (!open) dismiss()
       },
     },

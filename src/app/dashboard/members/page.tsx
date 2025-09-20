@@ -37,7 +37,7 @@ export default function MembersPage() {
           .eq('id', authUser.id)
           .single()
 
-        if (!userProfile || !(userProfile as { circle_id?: string }).circle_id) return
+        if (!userProfile?.circle_id) return
 
         setUser(userProfile)
 
@@ -45,7 +45,7 @@ export default function MembersPage() {
         const { data: membersData } = await supabase
           .from('users')
           .select('id, display_name, email, role, avatar_url, created_at')
-          .eq('circle_id', (userProfile as { circle_id?: string }).circle_id!)
+          .eq('circle_id', userProfile.circle_id)
           .order('created_at', { ascending: true })
 
         if (membersData) {
@@ -75,22 +75,21 @@ export default function MembersPage() {
         schema: 'public',
         table: 'users',
         filter: `circle_id=eq.${user.circle_id}`
-      }, async (payload) => {
+      }, (payload) => {
         console.log('👥 Member change detected:', payload.eventType, payload.new)
         
         // Refresh members data
-        try {
-          const { data: membersData } = await supabase
-            .from('users')
-            .select('id, display_name, email, role, avatar_url, created_at')
-            .eq('circle_id', user.circle_id)
-            .order('created_at', { ascending: true })
-          if (membersData) {
-            setMembers(membersData)
-          }
-        } catch (err) {
-          console.error('Error refreshing members:', err)
-        }
+        supabase
+          .from('users')
+          .select('id, display_name, email, role, avatar_url, created_at')
+          .eq('circle_id', user.circle_id)
+          .order('created_at', { ascending: true })
+          .then(({ data: membersData }) => {
+            if (membersData) {
+              setMembers(membersData)
+            }
+          })
+          .catch(err => console.error('Error refreshing members:', err))
       })
       .subscribe()
 

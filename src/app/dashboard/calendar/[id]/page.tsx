@@ -88,7 +88,7 @@ export default function TaskDetailsPage() {
           .eq('id', authUser.id)
           .single()
 
-        if (!userProfile || !(userProfile as { circle_id?: string }).circle_id) return
+        if (!userProfile?.circle_id) return
 
         setUser(userProfile)
 
@@ -100,14 +100,14 @@ export default function TaskDetailsPage() {
             creator:users!tasks_created_by_fkey(display_name, avatar_url)
           `)
           .eq('id', taskId)
-          .eq('circle_id', (userProfile as { circle_id?: string }).circle_id!)
+          .eq('circle_id', userProfile.circle_id)
           .single()
 
         if (taskData) {
           setTask({
-            ...(taskData as Record<string, unknown>),
-            creator: Array.isArray((taskData as Record<string, unknown>).creator) ? ((taskData as Record<string, unknown>).creator as unknown[])[0] : (taskData as Record<string, unknown>).creator
-          } as Task)
+            ...taskData,
+            creator: Array.isArray(taskData.creator) ? taskData.creator[0] : taskData.creator
+          })
         }
 
         // Get task claims
@@ -122,11 +122,11 @@ export default function TaskDetailsPage() {
 
         if (claimsData) {
           const claimsList = claimsData.map(claim => ({
-            ...(claim as Record<string, unknown>),
-            user: Array.isArray((claim as Record<string, unknown>).user) ? ((claim as Record<string, unknown>).user as unknown[])[0] : (claim as Record<string, unknown>).user
-          } as TaskClaim))
+            ...claim,
+            user: Array.isArray(claim.user) ? claim.user[0] : claim.user
+          }))
           setClaims(claimsList)
-          setHasClaimed(claimsList.some(claim => claim.claimed_by === (userProfile as { id?: string }).id))
+          setHasClaimed(claimsList.some(claim => claim.claimed_by === userProfile.id))
         }
       } catch (error) {
         console.error('Error fetching task details:', error)
@@ -143,29 +143,48 @@ export default function TaskDetailsPage() {
 
     setClaiming(true)
     try {
-      const response = await fetch('/api/tasks/claim', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          taskId: task.id,
-          userId: user.id
+      const { error } = await supabase
+        .from('task_claims')
+        .insert({
+          task_id: task.id,
+          claimed_by: user.id,
+          claimed_at: new Date().toISOString()
         })
-      })
 
-      if (!response.ok) {
-        const errorData = await response.json()
-        throw new Error(errorData.error || 'Failed to claim task')
+      if (error) throw error
+
+      // Update task claimed_slots
+      const { error: updateError } = await supabase
+        .from('tasks')
+        .update({ claimed_slots: task.claimed_slots + 1 })
+        .eq('id', task.id)
+
+      if (updateError) throw updateError
+
+      // Refresh data
+      const { data: claimsData } = await supabase
+        .from('task_claims')
+        .select(`
+          *,
+          user:users!task_claims_claimed_by_fkey(display_name, avatar_url, email)
+        `)
+        .eq('task_id', taskId)
+        .order('claimed_at', { ascending: true })
+
+      if (claimsData) {
+        const claimsList = claimsData.map(claim => ({
+          ...claim,
+          user: Array.isArray(claim.user) ? claim.user[0] : claim.user
+        }))
+        setClaims(claimsList)
+        setHasClaimed(true)
+        setTask(prev => prev ? { ...prev, claimed_slots: prev.claimed_slots + 1 } : null)
       }
 
       alert('Task claimed successfully!')
-      
-      // Refresh the page to show updated data
-      window.location.reload()
     } catch (error) {
       console.error('Error claiming task:', error)
-      alert(error instanceof Error ? error.message : 'Failed to claim task')
+      alert('Failed to claim task')
     } finally {
       setClaiming(false)
     }
@@ -176,29 +195,46 @@ export default function TaskDetailsPage() {
 
     setClaiming(true)
     try {
-      const response = await fetch('/api/tasks/unclaim', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          taskId: task.id,
-          userId: user.id
-        })
-      })
+      const { error } = await supabase
+        .from('task_claims')
+        .delete()
+        .eq('task_id', task.id)
+        .eq('claimed_by', user.id)
 
-      if (!response.ok) {
-        const errorData = await response.json()
-        throw new Error(errorData.error || 'Failed to unclaim task')
+      if (error) throw error
+
+      // Update task claimed_slots
+      const { error: updateError } = await supabase
+        .from('tasks')
+        .update({ claimed_slots: task.claimed_slots - 1 })
+        .eq('id', task.id)
+
+      if (updateError) throw updateError
+
+      // Refresh data
+      const { data: claimsData } = await supabase
+        .from('task_claims')
+        .select(`
+          *,
+          user:users!task_claims_claimed_by_fkey(display_name, avatar_url, email)
+        `)
+        .eq('task_id', taskId)
+        .order('claimed_at', { ascending: true })
+
+      if (claimsData) {
+        const claimsList = claimsData.map(claim => ({
+          ...claim,
+          user: Array.isArray(claim.user) ? claim.user[0] : claim.user
+        }))
+        setClaims(claimsList)
+        setHasClaimed(false)
+        setTask(prev => prev ? { ...prev, claimed_slots: prev.claimed_slots - 1 } : null)
       }
 
       alert('Task unclaimed successfully!')
-      
-      // Refresh the page to show updated data
-      window.location.reload()
     } catch (error) {
       console.error('Error unclaiming task:', error)
-      alert(error instanceof Error ? error.message : 'Failed to unclaim task')
+      alert('Failed to unclaim task')
     } finally {
       setClaiming(false)
     }

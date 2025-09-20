@@ -90,7 +90,7 @@ export default function CalendarPage() {
           .eq('id', authUser.id)
           .single()
 
-        if (!userProfile || !(userProfile as { circle_id?: string }).circle_id) return
+        if (!userProfile?.circle_id) return
 
         setUser(userProfile)
 
@@ -106,13 +106,13 @@ export default function CalendarPage() {
               user:users!task_claims_claimed_by_fkey(display_name)
             )
           `)
-          .eq('circle_id', (userProfile as { circle_id?: string }).circle_id!)
+          .eq('circle_id', userProfile.circle_id)
           .order('task_date', { ascending: true })
 
         setTasks(tasksData || [])
         
         // Debug logging for tasks
-        console.log('TASKS LOADED:', tasksData?.map((t: Record<string, unknown>) => ({
+        console.log('TASKS LOADED:', tasksData?.map(t => ({
           title: t.title,
           task_date: t.task_date,
           id: t.id
@@ -150,28 +150,27 @@ export default function CalendarPage() {
         schema: 'public',
         table: 'tasks',
         filter: `circle_id=eq.${user.circle_id}`
-      }, async (payload) => {
+      }, (payload) => {
         console.log('📋 Task change detected in calendar:', payload.eventType, payload.new)
         
         // Refresh tasks data
-        try {
-          const { data: tasksData } = await supabase
-            .from('tasks')
-            .select(`
-              *,
-              task_claims:task_claims(
-                id,
-                claimed_by,
-                claimed_at,
-                user:users!task_claims_claimed_by_fkey(display_name)
-              )
-            `)
-            .eq('circle_id', user.circle_id)
-            .order('task_date', { ascending: true })
-          setTasks(tasksData || [])
-        } catch (err) {
-          console.error('Error refreshing tasks:', err)
-        }
+        supabase
+          .from('tasks')
+          .select(`
+            *,
+            task_claims:task_claims(
+              id,
+              claimed_by,
+              claimed_at,
+              user:users!task_claims_claimed_by_fkey(display_name)
+            )
+          `)
+          .eq('circle_id', user.circle_id)
+          .order('task_date', { ascending: true })
+          .then(({ data: tasksData }) => {
+            setTasks(tasksData || [])
+          })
+          .catch(err => console.error('Error refreshing tasks:', err))
       })
       .subscribe()
 
@@ -182,28 +181,27 @@ export default function CalendarPage() {
         event: '*',
         schema: 'public',
         table: 'task_claims'
-      }, async (payload) => {
+      }, (payload) => {
         console.log('🎯 Task claim change detected in calendar:', payload.eventType, payload.new)
         
         // Refresh tasks data to show updated claims
-        try {
-          const { data: tasksData } = await supabase
-            .from('tasks')
-            .select(`
-              *,
-              task_claims:task_claims(
-                id,
-                claimed_by,
-                claimed_at,
-                user:users!task_claims_claimed_by_fkey(display_name)
-              )
-            `)
-            .eq('circle_id', user.circle_id)
-            .order('task_date', { ascending: true })
-          setTasks(tasksData || [])
-        } catch (err) {
-          console.error('Error refreshing tasks after claim:', err)
-        }
+        supabase
+          .from('tasks')
+          .select(`
+            *,
+            task_claims:task_claims(
+              id,
+              claimed_by,
+              claimed_at,
+              user:users!task_claims_claimed_by_fkey(display_name)
+            )
+          `)
+          .eq('circle_id', user.circle_id)
+          .order('task_date', { ascending: true })
+          .then(({ data: tasksData }) => {
+            setTasks(tasksData || [])
+          })
+          .catch(err => console.error('Error refreshing tasks after claim:', err))
       })
       .subscribe()
 
@@ -327,7 +325,7 @@ export default function CalendarPage() {
       setTasks(tasksData || [])
     } catch (error) {
       console.error('Error creating task:', error)
-      alert(`Failed to create task: ${error instanceof Error ? error.message : 'Unknown error'}`)
+      alert(`Failed to create task: ${error.message}`)
     } finally {
       setSaving(false)
     }
@@ -347,29 +345,10 @@ export default function CalendarPage() {
       }
 
       alert('Task claimed successfully!')
-      
-      // Refresh tasks data
-      try {
-        const { data: tasksData } = await supabase
-          .from('tasks')
-          .select(`
-            *,
-            task_claims:task_claims(
-              id,
-              claimed_by,
-              claimed_at,
-              user:users!task_claims_claimed_by_fkey(display_name)
-            )
-          `)
-          .eq('circle_id', user.circle_id)
-          .order('task_date', { ascending: true })
-        setTasks(tasksData || [])
-      } catch (refreshError) {
-        console.error('Error refreshing tasks after claim:', refreshError)
-      }
+      await fetchTasks()
     } catch (error) {
       console.error('Error claiming task:', error)
-      alert(error instanceof Error ? error.message : 'Failed to claim task')
+      alert(error.message || 'Failed to claim task')
     }
   }
 
@@ -429,7 +408,7 @@ export default function CalendarPage() {
     return task.max_slots - (task.task_claims?.length || 0)
   }
 
-  const handleUpdateTask = async (taskId: string, updatedData: Record<string, unknown>) => {
+  const handleUpdateTask = async (taskId: string, updatedData: any) => {
     try {
       const response = await fetch('/api/tasks/update', {
         method: 'PUT',
@@ -446,29 +425,10 @@ export default function CalendarPage() {
       }
 
       alert('Task updated successfully!')
-      
-      // Refresh tasks data
-      try {
-        const { data: tasksData } = await supabase
-          .from('tasks')
-          .select(`
-            *,
-            task_claims:task_claims(
-              id,
-              claimed_by,
-              claimed_at,
-              user:users!task_claims_claimed_by_fkey(display_name)
-            )
-          `)
-          .eq('circle_id', user.circle_id)
-          .order('task_date', { ascending: true })
-        setTasks(tasksData || [])
-      } catch (refreshError) {
-        console.error('Error refreshing tasks after update:', refreshError)
-      }
+      await fetchTasks()
     } catch (error) {
       console.error('Error updating task:', error)
-      alert(error instanceof Error ? error.message : 'Failed to update task')
+      alert(error.message || 'Failed to update task')
     }
   }
 
@@ -488,29 +448,10 @@ export default function CalendarPage() {
       }
 
       alert('Task deleted successfully!')
-      
-      // Refresh tasks data
-      try {
-        const { data: tasksData } = await supabase
-          .from('tasks')
-          .select(`
-            *,
-            task_claims:task_claims(
-              id,
-              claimed_by,
-              claimed_at,
-              user:users!task_claims_claimed_by_fkey(display_name)
-            )
-          `)
-          .eq('circle_id', user.circle_id)
-          .order('task_date', { ascending: true })
-        setTasks(tasksData || [])
-      } catch (refreshError) {
-        console.error('Error refreshing tasks after delete:', refreshError)
-      }
+      await fetchTasks()
     } catch (error) {
       console.error('Error deleting task:', error)
-      alert(error instanceof Error ? error.message : 'Failed to delete task')
+      alert(error.message || 'Failed to delete task')
     }
   }
 

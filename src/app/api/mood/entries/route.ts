@@ -58,48 +58,6 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function PUT(request: NextRequest) {
-  try {
-    const supabase = await createClient()
-    const adminSupabase = createAdminClient()
-
-    const { data: { user }, error: authError } = await supabase.auth.getUser()
-    if (authError || !user) {
-      return NextResponse.json({ error: 'User not authenticated' }, { status: 401 })
-    }
-
-    const { id, mood, notes } = await request.json()
-
-    if (!id || !mood) {
-      return NextResponse.json({ error: 'ID and mood are required' }, { status: 400 })
-    }
-
-    // Update mood entry using admin client
-    const { data: moodEntry, error: updateError } = await adminSupabase
-      .from('mood_entries')
-      .update({
-        status: mood,
-        notes: notes || null,
-        updated_at: new Date().toISOString()
-      })
-      .eq('id', id)
-      .eq('patient_id', user.id) // Ensure user can only update their own entries
-      .select()
-      .single()
-
-    if (updateError) {
-      console.error('Mood entry update error:', updateError)
-      return NextResponse.json({ error: 'Failed to update mood entry', details: updateError.message }, { status: 500 })
-    }
-
-    return NextResponse.json({ success: true, moodEntry })
-
-  } catch (error) {
-    console.error('Error updating mood entry:', error)
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
-  }
-}
-
 export async function GET(request: NextRequest) {
   try {
     const supabase = await createClient()

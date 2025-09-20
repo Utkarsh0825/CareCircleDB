@@ -97,7 +97,7 @@ export default function UpdatesPage() {
           .eq('id', authUser.id)
           .single()
 
-        if (!userProfile || !(userProfile as { circle_id?: string }).circle_id) return
+        if (!userProfile?.circle_id) return
 
         setUser(userProfile)
 
@@ -108,14 +108,14 @@ export default function UpdatesPage() {
             *,
             sender:users!chat_messages_sender_id_fkey(display_name, role)
           `)
-          .eq('circle_id', (userProfile as { circle_id?: string }).circle_id!)
+          .eq('circle_id', userProfile.circle_id)
           .order('created_at', { ascending: true })
 
         if (chatData) {
-          setChatMessages(chatData.map((msg: Record<string, unknown>) => ({
+          setChatMessages(chatData.map(msg => ({
             ...msg,
             sender: Array.isArray(msg.sender) ? msg.sender[0] : msg.sender
-          })) as ChatMessage[])
+          })))
           // Auto-scroll to bottom when chat loads
           setTimeout(() => {
             if (chatMessagesEndRef.current && chatContainerRef.current) {
@@ -131,14 +131,14 @@ export default function UpdatesPage() {
             *,
             patient:users!patient_updates_patient_id_fkey(display_name)
           `)
-          .eq('circle_id', (userProfile as { circle_id?: string }).circle_id!)
+          .eq('circle_id', userProfile.circle_id)
           .order('created_at', { ascending: false })
 
         if (updatesData) {
-          setUpdates(updatesData.map((update: Record<string, unknown>) => ({
+          setUpdates(updatesData.map(update => ({
             ...update,
             patient: Array.isArray(update.patient) ? update.patient[0] : update.patient
-          })) as PatientUpdate[])
+          })))
         }
 
         // Get chemo treatment (if exists)
@@ -182,27 +182,25 @@ export default function UpdatesPage() {
         schema: 'public',
         table: 'chat_messages',
         filter: `circle_id=eq.${user.circle_id}`
-      }, async (payload) => {
+      }, (payload) => {
         console.log('💬 New chat message detected:', payload.new)
         
         // Get sender info for the new message
-        try {
-          const { data: senderData } = await supabase
-            .from('users')
-            .select('display_name, role')
-            .eq('id', payload.new.sender_id)
-            .single()
-          
-          if (senderData) {
-            const newMessage = {
-              ...payload.new,
-              sender: senderData
+        supabase
+          .from('users')
+          .select('display_name, role')
+          .eq('id', payload.new.sender_id)
+          .single()
+          .then(({ data: senderData }) => {
+            if (senderData) {
+              const newMessage = {
+                ...payload.new,
+                sender: senderData
+              }
+              setChatMessages(prev => [...prev, newMessage])
             }
-            setChatMessages(prev => [...prev, newMessage as unknown as ChatMessage])
-          }
-        } catch (err) {
-          console.error('Error fetching sender info:', err)
-        }
+          })
+          .catch(err => console.error('Error fetching sender info:', err))
       })
       .subscribe()
 
@@ -214,27 +212,25 @@ export default function UpdatesPage() {
         schema: 'public',
         table: 'patient_updates',
         filter: `circle_id=eq.${user.circle_id}`
-      }, async (payload) => {
+      }, (payload) => {
         console.log('📝 New patient update detected:', payload.new)
         
         // Get patient info for the new update
-        try {
-          const { data: patientData } = await supabase
-            .from('users')
-            .select('display_name')
-            .eq('id', payload.new.patient_id)
-            .single()
-          
-          if (patientData) {
-            const newUpdate = {
-              ...payload.new,
-              patient: patientData
+        supabase
+          .from('users')
+          .select('display_name')
+          .eq('id', payload.new.patient_id)
+          .single()
+          .then(({ data: patientData }) => {
+            if (patientData) {
+              const newUpdate = {
+                ...payload.new,
+                patient: patientData
+              }
+              setUpdates(prev => [newUpdate, ...prev])
             }
-            setUpdates(prev => [newUpdate as unknown as PatientUpdate, ...prev])
-          }
-        } catch (err) {
-          console.error('Error fetching patient info:', err)
-        }
+          })
+          .catch(err => console.error('Error fetching patient info:', err))
       })
       .subscribe()
 
@@ -250,10 +246,10 @@ export default function UpdatesPage() {
         console.log('💊 Chemo treatment change detected:', payload.eventType, payload.new)
         
         if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
-          setChemoTreatment(payload.new as ChemoTreatment)
-          setStartDate((payload.new as ChemoTreatment).start_date)
-          setCycleLength((payload.new as ChemoTreatment).cycle_length_days)
-          setTotalCycles((payload.new as ChemoTreatment).total_cycles)
+          setChemoTreatment(payload.new)
+          setStartDate(payload.new.start_date)
+          setCycleLength(payload.new.cycle_length_days)
+          setTotalCycles(payload.new.total_cycles)
         }
       })
       .subscribe()
@@ -302,22 +298,16 @@ export default function UpdatesPage() {
 
     setIsSubmittingChat(true)
     try {
-      // Send chat message using API route
-      const response = await fetch('/api/chat/send', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
+      const { error } = await supabase
+        .from('chat_messages')
+        .insert({
+          circle_id: user.circle_id,
+          sender_id: user.id,
           message: chatContent.trim(),
           message_type: 'text'
         })
-      })
 
-      if (!response.ok) {
-        const errorData = await response.json()
-        throw new Error(errorData.error || 'Failed to send message')
-      }
+      if (error) throw error
 
       setChatContent('')
       // Real-time subscription will handle updating the chat messages automatically
@@ -1062,10 +1052,10 @@ export default function UpdatesPage() {
                         </Button>
                         {isPatient && (
                           <Button
-                            variant="outline"
+                            variant="destructive"
                             size="sm"
                             onClick={handleDeleteAllChemo}
-                            className="text-xs text-red-600 border-red-600 hover:bg-red-50"
+                            className="text-xs"
                           >
                             <Trash2 className="h-3 w-3 mr-1" />
                             Delete All
@@ -1132,7 +1122,7 @@ export default function UpdatesPage() {
                                 {isCompleted ? 'Completed' : isCurrent ? 'Current' : 'Upcoming'}
                               </div>
                               {isCurrent && isToday && (
-                                <div className="text-xs text-blue-500">Today&apos;s Treatment</div>
+                                <div className="text-xs text-blue-500">Today's Treatment</div>
                               )}
                               
                               {/* Action buttons for patients */}
@@ -1288,7 +1278,7 @@ export default function UpdatesPage() {
           <DialogHeader>
             <DialogTitle>Complete Cycle {completingCycle}</DialogTitle>
             <DialogDescription>
-              Mark this cycle as completed and share how you&apos;re feeling.
+              Mark this cycle as completed and share how you're feeling.
             </DialogDescription>
           </DialogHeader>
           

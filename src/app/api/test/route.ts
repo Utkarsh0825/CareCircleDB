@@ -4,14 +4,13 @@ import { generateInviteCode } from '@/lib/utils'
 
 export async function GET() {
   try {
-    const supabase = await createClient()
+    const supabase = createClient()
     
     // Test generateInviteCode
     const testCode = generateInviteCode()
     
     // Test database connection
-    const supabaseClient = await supabase
-    const { data: circles, error } = await supabaseClient
+    const { data: circles, error } = await supabase
       .from('circles')
       .select('*')
       .limit(5)

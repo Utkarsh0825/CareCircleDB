@@ -10,12 +10,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
     }
 
-    const supabase = await createClient()
+    const supabase = createClient()
     const adminSupabase = createAdminClient()
 
     // Get the current user to verify authentication
-    const supabaseClient = await supabase
-    const { data: { user }, error: userError } = await supabaseClient.auth.getUser()
+    const { data: { user }, error: userError } = await supabase.auth.getUser()
     if (userError || !user || user.id !== userId) {
       return NextResponse.json({ error: 'User not authenticated' }, { status: 401 })
     }

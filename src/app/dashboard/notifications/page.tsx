@@ -55,15 +55,15 @@ export default function NotificationsPage() {
           .eq('id', authUser.id)
           .single()
 
-        if (!userProfile || !(userProfile as { circle_id?: string }).circle_id) return
+        if (!userProfile?.circle_id) return
 
         setUser(userProfile)
         setSettings({
-          email_opt_in: (userProfile as { email_opt_in?: boolean }).email_opt_in ?? true,
-          bad_day_alerts: (userProfile as { email_opt_in?: boolean }).email_opt_in ?? true,
-          task_reminders: (userProfile as { email_opt_in?: boolean }).email_opt_in ?? true,
-          update_notifications: (userProfile as { email_opt_in?: boolean }).email_opt_in ?? true,
-          gift_notifications: (userProfile as { email_opt_in?: boolean }).email_opt_in ?? true
+          email_opt_in: userProfile.email_opt_in ?? true,
+          bad_day_alerts: userProfile.email_opt_in ?? true,
+          task_reminders: userProfile.email_opt_in ?? true,
+          update_notifications: userProfile.email_opt_in ?? true,
+          gift_notifications: userProfile.email_opt_in ?? true
         })
 
         // Get notification history (last 30 days)
@@ -73,7 +73,7 @@ export default function NotificationsPage() {
         const { data: historyData } = await supabase
           .from('email_notifications')
           .select('*')
-          .eq('circle_id', (userProfile as { circle_id?: string }).circle_id!)
+          .eq('circle_id', userProfile.circle_id)
           .gte('created_at', thirtyDaysAgo.toISOString())
           .order('created_at', { ascending: false })
           .limit(50)
@@ -96,20 +96,15 @@ export default function NotificationsPage() {
 
     setSaving(true)
     try {
-      const response = await fetch('/api/users/profile', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          [key]: value
+      const { error } = await supabase
+        .from('users')
+        .update({ 
+          email_opt_in: key === 'email_opt_in' ? value : settings.email_opt_in,
+          [key]: value 
         })
-      })
+        .eq('id', user.id)
 
-      if (!response.ok) {
-        const errorData = await response.json()
-        throw new Error(errorData.error || 'Failed to update settings')
-      }
+      if (error) throw error
 
       setSettings(prev => ({ ...prev, [key]: value }))
     } catch (error) {
