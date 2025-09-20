@@ -41,9 +41,9 @@ export async function PUT(request: NextRequest) {
         *,
         task_claims(
           id,
-          user_id,
+          claimed_by,
           claimed_at,
-          users!task_claims_user_id_fkey(display_name, email)
+          users!task_claims_claimed_by_fkey(display_name, email)
         )
       `)
       .eq('id', task_id)

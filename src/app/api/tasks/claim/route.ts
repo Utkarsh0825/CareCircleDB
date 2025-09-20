@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
       .from('task_claims')
       .select('id')
       .eq('task_id', task_id)
-      .eq('user_id', user.id)
+      .eq('claimed_by', user.id)
       .single()
 
     if (existingClaim) {
@@ -70,7 +70,7 @@ export async function POST(request: NextRequest) {
       .from('task_claims')
       .insert({
         task_id,
-        user_id: user.id,
+        claimed_by: user.id,
         claimed_at: new Date().toISOString()
       })
       .select()

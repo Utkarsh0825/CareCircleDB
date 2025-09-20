@@ -66,8 +66,8 @@ export async function GET(request: NextRequest) {
           location,
           task_claims(
             id,
-            user_id,
-            users!task_claims_user_id_fkey(display_name, avatar_url)
+            claimed_by,
+            users!task_claims_claimed_by_fkey(display_name, avatar_url)
           )
         `)
         .eq('circle_id', userProfile.circle_id)
