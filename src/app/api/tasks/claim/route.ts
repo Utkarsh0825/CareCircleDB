@@ -77,7 +77,8 @@ export async function POST(request: NextRequest) {
       .single()
 
     if (claimError) {
-      return NextResponse.json({ error: 'Failed to claim task' }, { status: 500 })
+      console.error('Task claim error:', claimError)
+      return NextResponse.json({ error: 'Failed to claim task', details: claimError.message }, { status: 500 })
     }
 
     // Update task claimed_slots
