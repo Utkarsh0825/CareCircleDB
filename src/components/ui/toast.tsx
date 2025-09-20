@@ -25,8 +25,10 @@ const toastVariants = cva(
 
 const Toast = React.forwardRef<
   HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement> & VariantProps<typeof toastVariants>
->(({ className, variant, ...props }, ref) => {
+  React.HTMLAttributes<HTMLDivElement> & VariantProps<typeof toastVariants> & {
+    onOpenChange?: (open: boolean) => void
+  }
+>(({ className, variant, onOpenChange, ...props }, ref) => {
   return (
     <div
       ref={ref}
