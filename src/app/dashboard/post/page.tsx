@@ -102,25 +102,27 @@ export default function PostPage() {
         schema: 'public',
         table: 'patient_updates',
         filter: `circle_id=eq.${user.circle_id}`
-      }, (payload) => {
+      }, async (payload) => {
         console.log('📝 New patient update detected:', payload.new)
         
         // Get author info for the new post
-        supabase
-          .from('users')
-          .select('display_name, avatar_url')
-          .eq('id', payload.new.patient_id)
-          .single()
-          .then(({ data: authorData }) => {
-            if (authorData) {
-              const newPost = {
-                ...payload.new,
-                author: authorData
-              }
-              setRecentPosts(prev => [newPost, ...prev.slice(0, 9)]) // Keep only 10 most recent
+        try {
+          const { data: authorData } = await supabase
+            .from('users')
+            .select('display_name, avatar_url')
+            .eq('id', payload.new.patient_id)
+            .single()
+          
+          if (authorData) {
+            const newPost = {
+              ...payload.new,
+              author: authorData
             }
-          })
-          .catch(err => console.error('Error fetching author info:', err))
+            setRecentPosts(prev => [newPost as Post, ...prev.slice(0, 9)]) // Keep only 10 most recent
+          }
+        } catch (err) {
+          console.error('Error fetching author info:', err)
+        }
       })
       .subscribe()
 

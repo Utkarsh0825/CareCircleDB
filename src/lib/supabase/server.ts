@@ -4,5 +4,5 @@ import { Database } from '@/types/database'
 
 export const createClient = async () => {
   const cookieStore = await cookies()
-  return createServerComponentClient<Database>({ cookies: () => cookieStore })
+  return createServerComponentClient<Database>({ cookies: () => Promise.resolve(cookieStore) })
 }

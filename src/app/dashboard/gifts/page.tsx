@@ -51,8 +51,8 @@ export default function GiftsPage() {
             id: gift.id,
             amount: gift.amount,
             created_at: gift.created_at,
-            sender_id: (gift as any).sender_id || '',
-            circle_id: (gift as any).circle_id || '',
+            sender_id: (gift as Record<string, unknown>).sender_id as string || '',
+            circle_id: (gift as Record<string, unknown>).circle_id as string || '',
             sender: Array.isArray(gift.sender) ? gift.sender[0] : gift.sender
           })))
         }
@@ -91,25 +91,31 @@ export default function GiftsPage() {
             schema: 'public',
             table: 'gifts',
             filter: `circle_id=eq.${profile.circle_id}`
-          }, (payload) => {
+          }, async (payload) => {
             console.log('💰 New gift detected:', payload.new)
             
             // Get sender info for the new gift
-            supabase
-              .from('users')
-              .select('display_name')
-              .eq('id', payload.new.sender_id)
-              .single()
-              .then(({ data: senderData }) => {
-                if (senderData) {
-                  const newGift = {
-                    ...payload.new,
-                    sender: senderData
-                  }
-                  setGifts(prev => [newGift, ...prev])
+            try {
+              const { data: senderData } = await supabase
+                .from('users')
+                .select('display_name')
+                .eq('id', payload.new.sender_id)
+                .single()
+              
+              if (senderData) {
+                const newGift: Gift = {
+                  id: payload.new.id,
+                  amount: payload.new.amount,
+                  created_at: payload.new.created_at,
+                  sender_id: payload.new.sender_id,
+                  circle_id: payload.new.circle_id,
+                  sender: senderData
                 }
-              })
-              .catch(err => console.error('Error fetching sender info:', err))
+                setGifts(prev => [newGift, ...prev])
+              }
+            } catch (err) {
+              console.error('Error fetching sender info:', err)
+            }
           })
           .subscribe()
 

@@ -182,25 +182,27 @@ export default function UpdatesPage() {
         schema: 'public',
         table: 'chat_messages',
         filter: `circle_id=eq.${user.circle_id}`
-      }, (payload) => {
+      }, async (payload) => {
         console.log('💬 New chat message detected:', payload.new)
         
         // Get sender info for the new message
-        supabase
-          .from('users')
-          .select('display_name, role')
-          .eq('id', payload.new.sender_id)
-          .single()
-          .then(({ data: senderData }) => {
-            if (senderData) {
-              const newMessage = {
-                ...payload.new,
-                sender: senderData
-              }
-              setChatMessages(prev => [...prev, newMessage])
+        try {
+          const { data: senderData } = await supabase
+            .from('users')
+            .select('display_name, role')
+            .eq('id', payload.new.sender_id)
+            .single()
+          
+          if (senderData) {
+            const newMessage = {
+              ...payload.new,
+              sender: senderData
             }
-          })
-          .catch(err => console.error('Error fetching sender info:', err))
+            setChatMessages(prev => [...prev, newMessage as ChatMessage])
+          }
+        } catch (err) {
+          console.error('Error fetching sender info:', err)
+        }
       })
       .subscribe()
 
@@ -212,25 +214,27 @@ export default function UpdatesPage() {
         schema: 'public',
         table: 'patient_updates',
         filter: `circle_id=eq.${user.circle_id}`
-      }, (payload) => {
+      }, async (payload) => {
         console.log('📝 New patient update detected:', payload.new)
         
         // Get patient info for the new update
-        supabase
-          .from('users')
-          .select('display_name')
-          .eq('id', payload.new.patient_id)
-          .single()
-          .then(({ data: patientData }) => {
-            if (patientData) {
-              const newUpdate = {
-                ...payload.new,
-                patient: patientData
-              }
-              setUpdates(prev => [newUpdate, ...prev])
+        try {
+          const { data: patientData } = await supabase
+            .from('users')
+            .select('display_name')
+            .eq('id', payload.new.patient_id)
+            .single()
+          
+          if (patientData) {
+            const newUpdate = {
+              ...payload.new,
+              patient: patientData
             }
-          })
-          .catch(err => console.error('Error fetching patient info:', err))
+            setUpdates(prev => [newUpdate as PatientUpdate, ...prev])
+          }
+        } catch (err) {
+          console.error('Error fetching patient info:', err)
+        }
       })
       .subscribe()
 
@@ -246,10 +250,10 @@ export default function UpdatesPage() {
         console.log('💊 Chemo treatment change detected:', payload.eventType, payload.new)
         
         if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
-          setChemoTreatment(payload.new)
-          setStartDate(payload.new.start_date)
-          setCycleLength(payload.new.cycle_length_days)
-          setTotalCycles(payload.new.total_cycles)
+          setChemoTreatment(payload.new as ChemoTreatment)
+          setStartDate((payload.new as ChemoTreatment).start_date)
+          setCycleLength((payload.new as ChemoTreatment).cycle_length_days)
+          setTotalCycles((payload.new as ChemoTreatment).total_cycles)
         }
       })
       .subscribe()
@@ -1052,10 +1056,10 @@ export default function UpdatesPage() {
                         </Button>
                         {isPatient && (
                           <Button
-                            variant="destructive"
+                            variant="outline"
                             size="sm"
                             onClick={handleDeleteAllChemo}
-                            className="text-xs"
+                            className="text-xs text-red-600 border-red-600 hover:bg-red-50"
                           >
                             <Trash2 className="h-3 w-3 mr-1" />
                             Delete All

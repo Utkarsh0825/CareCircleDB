@@ -310,30 +310,31 @@ export default function DashboardPage() {
         schema: 'public',
         table: 'gifts',
         filter: `circle_id=eq.${user.circle_id}`
-      }, (payload) => {
+      }, async (payload) => {
         console.log('💰 New gift detected:', payload.new)
         
         // Refresh gifts data
-        supabase
-          .from('gifts')
-          .select(`
-            id, amount, created_at,
-            sender:users!gifts_sender_id_fkey(display_name)
-          `)
-          .eq('circle_id', user.circle_id)
-          .order('created_at', { ascending: false })
-          .limit(5)
-          .then(({ data: giftsData }) => {
-            if (giftsData) {
-              setGifts(giftsData.map(gift => ({
-                ...gift,
-                sender: Array.isArray(gift.sender) 
-                  ? gift.sender[0] 
-                  : gift.sender
-              })))
-            }
-          })
-          .catch(err => console.error('Error refreshing gifts:', err))
+        try {
+          const { data: giftsData } = await supabase
+            .from('gifts')
+            .select(`
+              id, amount, created_at,
+              sender:users!gifts_sender_id_fkey(display_name)
+            `)
+            .eq('circle_id', user.circle_id)
+            .order('created_at', { ascending: false })
+            .limit(5)
+          if (giftsData) {
+            setGifts(giftsData.map(gift => ({
+              ...gift,
+              sender: Array.isArray(gift.sender) 
+                ? gift.sender[0] 
+                : gift.sender
+            })))
+          }
+        } catch (err) {
+          console.error('Error refreshing gifts:', err)
+        }
       })
       .subscribe()
 
@@ -755,15 +756,15 @@ export default function DashboardPage() {
                                       {moodOptions.find(m => m.value === patientMood.status)?.label || 'Unknown'}
                                     </div>
                                     <div className="text-sm text-muted-foreground">
-                                      {new Date(patientMood.created_at).toLocaleDateString()} at {new Date(patientMood.created_at).toLocaleTimeString()}
+                                      {new Date((patientMood as Record<string, unknown>).created_at as string).toLocaleDateString()} at {new Date((patientMood as Record<string, unknown>).created_at as string).toLocaleTimeString()}
                                     </div>
                                   </div>
                                 </div>
-                                {patientMood.notes && (
+                                {(patientMood as Record<string, unknown>).notes ? (
                                   <div className="bg-gray-50 p-3 rounded-lg">
-                                    <p className="text-sm text-gray-700">{patientMood.notes}</p>
+                                    <p className="text-sm text-gray-700">{(patientMood as Record<string, unknown>).notes as string}</p>
                                   </div>
-                                )}
+                                ) : null}
                                 {(patientMood.status === 'tough' || patientMood.status === 'bad') && (
                                   <div className="bg-red-50 border border-red-200 rounded-lg p-3">
                                     <div className="flex items-center gap-2">
@@ -803,12 +804,12 @@ export default function DashboardPage() {
                             {patientSymptoms ? (
                               <div className="space-y-4">
                                 <div className="text-sm text-muted-foreground mb-4">
-                                  Last updated: {new Date(patientSymptoms.entry_date).toLocaleDateString()}
+                                  Last updated: {new Date((patientSymptoms as Record<string, unknown>).entry_date as string).toLocaleDateString()}
                                 </div>
                                 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                                   {SYMPTOMS_CONFIG.map((symptom) => {
-                                    const value = patientSymptoms[symptom.key] || 1
+                                    const value = (patientSymptoms as Record<string, unknown>)[symptom.key] as number || 1
                                     return (
                                       <div key={symptom.key} className="text-center">
                                         <div className="text-2xl mb-1">{symptom.emoji}</div>
@@ -824,11 +825,11 @@ export default function DashboardPage() {
                                   })}
                                 </div>
                                 
-                                {patientSymptoms.notes && (
+                                {(patientSymptoms as Record<string, unknown>).notes ? (
                                   <div className="bg-gray-50 p-3 rounded-lg">
-                                    <p className="text-sm text-gray-700">{patientSymptoms.notes}</p>
+                                    <p className="text-sm text-gray-700">{(patientSymptoms as Record<string, unknown>).notes as string}</p>
                                   </div>
-                                )}
+                                ) : null}
                               </div>
                             ) : (
                               <div className="text-center py-8">

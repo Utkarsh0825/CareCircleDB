@@ -110,7 +110,7 @@ export default function MoodTrackerPage() {
         
         // Only add if it's for the current patient
         if (payload.new.patient_id === user.id) {
-          setMoodEntries(prev => [payload.new, ...prev])
+          setMoodEntries(prev => [payload.new as MoodEntry, ...prev])
         }
       })
       .subscribe()
