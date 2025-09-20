@@ -35,7 +35,7 @@ export default function GiftsPage() {
           .eq('id', user.id)
           .single()
 
-        if (!profile?.circle_id) return
+        if (!profile || !(profile as { circle_id?: string }).circle_id) return
 
         const { data: giftsData } = await supabase
           .from('gifts')
@@ -43,16 +43,16 @@ export default function GiftsPage() {
             id, amount, created_at,
             sender:users!gifts_sender_id_fkey(display_name)
           `)
-          .eq('circle_id', profile.circle_id)
+          .eq('circle_id', (profile as { circle_id?: string }).circle_id!)
           .order('created_at', { ascending: false })
 
         if (giftsData) {
-          setGifts(giftsData.map(gift => ({
-            id: gift.id,
-            amount: gift.amount,
-            created_at: gift.created_at,
-            sender_id: (gift as Record<string, unknown>).sender_id as string || '',
-            circle_id: (gift as Record<string, unknown>).circle_id as string || '',
+          setGifts(giftsData.map((gift: Record<string, unknown>) => ({
+            id: gift.id as string,
+            amount: gift.amount as number,
+            created_at: gift.created_at as string,
+            sender_id: gift.sender_id as string || '',
+            circle_id: gift.circle_id as string || '',
             sender: Array.isArray(gift.sender) ? gift.sender[0] : gift.sender
           })))
         }
@@ -79,9 +79,9 @@ export default function GiftsPage() {
           .eq('id', user.id)
           .single()
 
-        if (!profile?.circle_id) return
+        if (!profile || !(profile as { circle_id?: string }).circle_id) return
 
-        console.log('🔄 Setting up real-time subscriptions for gifts page:', profile.circle_id)
+        console.log('🔄 Setting up real-time subscriptions for gifts page:', (profile as { circle_id?: string }).circle_id)
 
         // Subscribe to gifts changes
         const giftsChannel = supabase
@@ -90,7 +90,7 @@ export default function GiftsPage() {
             event: 'INSERT',
             schema: 'public',
             table: 'gifts',
-            filter: `circle_id=eq.${profile.circle_id}`
+            filter: `circle_id=eq.${(profile as { circle_id?: string }).circle_id}`
           }, async (payload) => {
             console.log('💰 New gift detected:', payload.new)
             

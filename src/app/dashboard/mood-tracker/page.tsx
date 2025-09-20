@@ -65,7 +65,7 @@ export default function MoodTrackerPage() {
           .eq('id', authUser.id)
           .single()
 
-        if (!userProfile?.circle_id) return
+        if (!userProfile || !(userProfile as { circle_id?: string }).circle_id) return
 
         setUser(userProfile)
 
@@ -74,7 +74,7 @@ export default function MoodTrackerPage() {
         const { data: moodData } = await supabase
           .from('mood_entries')
           .select('*')
-          .eq('patient_id', userProfile.id)
+          .eq('patient_id', (userProfile as { id?: string }).id!)
           .gte('entry_date', thirtyDaysAgo.toISOString().split('T')[0])
           .order('entry_date', { ascending: false })
 
@@ -135,16 +135,23 @@ export default function MoodTrackerPage() {
       
       if (existingEntry) {
         // Update existing entry
-        const { error } = await supabase
-          .from('mood_entries')
-          .update({
+        // Use API route for update to avoid type issues
+        const response = await fetch('/api/mood/entries', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            id: (existingEntry as { id?: string }).id,
             mood: selectedMood,
-            notes: notes.trim() || null,
-            updated_at: new Date().toISOString()
+            notes: notes.trim() || null
           })
-          .eq('id', existingEntry.id)
+        })
 
-        if (error) throw error
+        if (!response.ok) {
+          const errorData = await response.json()
+          throw new Error(errorData.error || 'Failed to update mood entry')
+        }
 
         // Update local state
         setMoodEntries(prev => prev.map(entry => 
@@ -153,22 +160,28 @@ export default function MoodTrackerPage() {
             : entry
         ))
       } else {
-        // Create new entry
-        const { error } = await supabase
-          .from('mood_entries')
-          .insert({
-            patient_id: user.id,
+        // Create new entry using API route
+        const response = await fetch('/api/mood/entries', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
             mood: selectedMood,
-            notes: notes.trim() || null,
-            entry_date: today,
-            created_at: new Date().toISOString()
+            notes: notes.trim() || null
           })
+        })
 
-        if (error) throw error
+        if (!response.ok) {
+          const errorData = await response.json()
+          throw new Error(errorData.error || 'Failed to create mood entry')
+        }
 
+        const result = await response.json()
+        
         // Add to local state
         const newEntry: MoodEntry = {
-          id: Date.now().toString(), // Temporary ID
+          id: result.moodEntry?.id || Date.now().toString(),
           mood: selectedMood,
           notes: notes.trim() || undefined,
           entry_date: today,

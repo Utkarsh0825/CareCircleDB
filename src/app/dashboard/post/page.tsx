@@ -59,7 +59,7 @@ export default function PostPage() {
           .eq('id', authUser.id)
           .single()
 
-        if (!userProfile?.circle_id) return
+        if (!userProfile || !(userProfile as { circle_id?: string }).circle_id) return
 
         setUser(userProfile)
 
@@ -70,13 +70,17 @@ export default function PostPage() {
             id, content, type, mood, created_at,
             author:users!patient_updates_author_id_fkey(display_name, avatar_url)
           `)
-          .eq('circle_id', userProfile.circle_id)
+          .eq('circle_id', (userProfile as { circle_id?: string }).circle_id!)
           .order('created_at', { ascending: false })
           .limit(10)
 
         if (postsData) {
-          setRecentPosts(postsData.map(post => ({
-            ...post,
+          setRecentPosts(postsData.map((post: Record<string, unknown>) => ({
+            id: post.id as string,
+            content: post.content as string,
+            type: post.type as "update" | "gratitude" | "request",
+            mood: post.mood as "great" | "good" | "okay" | "tough" | "bad" | undefined,
+            created_at: post.created_at as string,
             author: Array.isArray(post.author) ? post.author[0] : post.author
           })))
         }
@@ -115,7 +119,11 @@ export default function PostPage() {
           
           if (authorData) {
             const newPost = {
-              ...payload.new,
+              id: (payload.new as Record<string, unknown>).id as string,
+              content: (payload.new as Record<string, unknown>).content as string,
+              type: (payload.new as Record<string, unknown>).type as "update" | "gratitude" | "request",
+              mood: (payload.new as Record<string, unknown>).mood as "great" | "good" | "okay" | "tough" | "bad" | undefined,
+              created_at: (payload.new as Record<string, unknown>).created_at as string,
               author: authorData
             }
             setRecentPosts(prev => [newPost as Post, ...prev.slice(0, 9)]) // Keep only 10 most recent
@@ -139,18 +147,22 @@ export default function PostPage() {
 
     setIsSubmitting(true)
     try {
-      const { error } = await supabase
-        .from('patient_updates')
-        .insert({
-          circle_id: user.circle_id,
-          author_id: user.id,
+      const response = await fetch('/api/patient-updates/get', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
           content: content.trim(),
           type: postType,
-          mood: postType === 'update' ? mood : null,
-          created_at: new Date().toISOString()
+          mood: postType === 'update' ? mood : null
         })
+      })
 
-      if (error) throw error
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || 'Failed to create post')
+      }
 
       // Send bad day alert if mood is tough or bad
       if (postType === 'update' && (mood === 'tough' || mood === 'bad')) {
@@ -182,8 +194,12 @@ export default function PostPage() {
         .limit(10)
 
       if (postsData) {
-        setRecentPosts(postsData.map(post => ({
-          ...post,
+        setRecentPosts(postsData.map((post: Record<string, unknown>) => ({
+          id: post.id as string,
+          content: post.content as string,
+          type: post.type as "update" | "gratitude" | "request",
+          mood: post.mood as "great" | "good" | "okay" | "tough" | "bad" | undefined,
+          created_at: post.created_at as string,
           author: Array.isArray(post.author) ? post.author[0] : post.author
         })))
       }

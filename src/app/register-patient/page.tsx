@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Heart, User, Mail, Lock, ArrowLeft, CheckCircle, AlertCircle } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { createAdminClient } from '@/lib/supabase/admin'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { generateInviteCode } from '@/lib/utils'
@@ -76,8 +77,9 @@ export default function RegisterPatientPage() {
       if (authError) throw authError
 
       if (authData.user) {
-        // Create user profile in database
-        const { error: profileError } = await supabase
+        // Create user profile in database using admin client
+        const adminSupabase = createAdminClient()
+        const { error: profileError } = await adminSupabase
           .from('users')
           .insert({
             id: authData.user.id,

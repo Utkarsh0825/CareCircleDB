@@ -4,7 +4,7 @@ import { generateInviteCode } from '@/lib/utils'
 
 export async function GET() {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
     
     // Test generateInviteCode
     const testCode = generateInviteCode()

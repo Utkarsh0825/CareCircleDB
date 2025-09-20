@@ -90,7 +90,7 @@ export default function CalendarPage() {
           .eq('id', authUser.id)
           .single()
 
-        if (!userProfile?.circle_id) return
+        if (!userProfile || !(userProfile as { circle_id?: string }).circle_id) return
 
         setUser(userProfile)
 
@@ -106,13 +106,13 @@ export default function CalendarPage() {
               user:users!task_claims_claimed_by_fkey(display_name)
             )
           `)
-          .eq('circle_id', userProfile.circle_id)
+          .eq('circle_id', (userProfile as { circle_id?: string }).circle_id!)
           .order('task_date', { ascending: true })
 
         setTasks(tasksData || [])
         
         // Debug logging for tasks
-        console.log('TASKS LOADED:', tasksData?.map(t => ({
+        console.log('TASKS LOADED:', tasksData?.map((t: Record<string, unknown>) => ({
           title: t.title,
           task_date: t.task_date,
           id: t.id

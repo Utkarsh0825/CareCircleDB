@@ -61,11 +61,11 @@ export default function SettingsPage() {
 
         if (userProfile) {
           setUser(userProfile)
-          setUserName(userProfile.display_name || '')
-          setEmailNotifications(userProfile.email_opt_in ?? true)
-          setAvatarUrl(userProfile.avatar_url || '')
-          setZelleId(userProfile.zelle_id || '')
-          setZelleQrCode(userProfile.zelle_qr_code || '')
+          setUserName((userProfile as { display_name?: string }).display_name || '')
+          setEmailNotifications((userProfile as { email_opt_in?: boolean }).email_opt_in ?? true)
+          setAvatarUrl((userProfile as { avatar_url?: string }).avatar_url || '')
+          setZelleId((userProfile as { zelle_id?: string }).zelle_id || '')
+          setZelleQrCode((userProfile as { zelle_qr_code?: string }).zelle_qr_code || '')
         }
       } catch (error) {
         console.error('Error fetching user:', error)
@@ -89,12 +89,21 @@ export default function SettingsPage() {
   const handleLeaveCircle = async () => {
     if (confirm('Are you sure you want to leave this care circle? This action cannot be undone.')) {
       try {
-        const { error } = await supabase
-          .from('users')
-          .update({ is_active: false })
-          .eq('id', user.id)
+        // Deactivate account using API route
+        const response = await fetch('/api/users/profile', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            is_active: false
+          })
+        })
 
-        if (error) throw error
+        if (!response.ok) {
+          const errorData = await response.json()
+          throw new Error(errorData.error || 'Failed to deactivate account')
+        }
 
         await supabase.auth.signOut()
         router.push('/')

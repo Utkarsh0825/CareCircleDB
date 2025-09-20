@@ -97,7 +97,7 @@ export default function UpdatesPage() {
           .eq('id', authUser.id)
           .single()
 
-        if (!userProfile?.circle_id) return
+        if (!userProfile || !(userProfile as { circle_id?: string }).circle_id) return
 
         setUser(userProfile)
 
@@ -108,14 +108,14 @@ export default function UpdatesPage() {
             *,
             sender:users!chat_messages_sender_id_fkey(display_name, role)
           `)
-          .eq('circle_id', userProfile.circle_id)
+          .eq('circle_id', (userProfile as { circle_id?: string }).circle_id!)
           .order('created_at', { ascending: true })
 
         if (chatData) {
-          setChatMessages(chatData.map(msg => ({
+          setChatMessages(chatData.map((msg: Record<string, unknown>) => ({
             ...msg,
             sender: Array.isArray(msg.sender) ? msg.sender[0] : msg.sender
-          })))
+          })) as ChatMessage[])
           // Auto-scroll to bottom when chat loads
           setTimeout(() => {
             if (chatMessagesEndRef.current && chatContainerRef.current) {
@@ -131,14 +131,14 @@ export default function UpdatesPage() {
             *,
             patient:users!patient_updates_patient_id_fkey(display_name)
           `)
-          .eq('circle_id', userProfile.circle_id)
+          .eq('circle_id', (userProfile as { circle_id?: string }).circle_id!)
           .order('created_at', { ascending: false })
 
         if (updatesData) {
-          setUpdates(updatesData.map(update => ({
+          setUpdates(updatesData.map((update: Record<string, unknown>) => ({
             ...update,
             patient: Array.isArray(update.patient) ? update.patient[0] : update.patient
-          })))
+          })) as PatientUpdate[])
         }
 
         // Get chemo treatment (if exists)
@@ -198,7 +198,7 @@ export default function UpdatesPage() {
               ...payload.new,
               sender: senderData
             }
-            setChatMessages(prev => [...prev, newMessage as ChatMessage])
+            setChatMessages(prev => [...prev, newMessage as unknown as ChatMessage])
           }
         } catch (err) {
           console.error('Error fetching sender info:', err)
@@ -230,7 +230,7 @@ export default function UpdatesPage() {
               ...payload.new,
               patient: patientData
             }
-            setUpdates(prev => [newUpdate as PatientUpdate, ...prev])
+            setUpdates(prev => [newUpdate as unknown as PatientUpdate, ...prev])
           }
         } catch (err) {
           console.error('Error fetching patient info:', err)
@@ -302,16 +302,22 @@ export default function UpdatesPage() {
 
     setIsSubmittingChat(true)
     try {
-      const { error } = await supabase
-        .from('chat_messages')
-        .insert({
-          circle_id: user.circle_id,
-          sender_id: user.id,
+      // Send chat message using API route
+      const response = await fetch('/api/chat/send', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
           message: chatContent.trim(),
           message_type: 'text'
         })
+      })
 
-      if (error) throw error
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || 'Failed to send message')
+      }
 
       setChatContent('')
       // Real-time subscription will handle updating the chat messages automatically

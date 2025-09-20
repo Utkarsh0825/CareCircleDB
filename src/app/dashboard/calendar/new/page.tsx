@@ -57,7 +57,7 @@ export default function NewTaskPage() {
           .eq('id', authUser.id)
           .single()
 
-        if (!userProfile?.circle_id) return
+        if (!userProfile || !(userProfile as { circle_id?: string }).circle_id) return
 
         setUser(userProfile)
 
@@ -85,9 +85,12 @@ export default function NewTaskPage() {
 
     setIsSubmitting(true)
     try {
-      const { error } = await supabase
-        .from('tasks')
-        .insert({
+      const response = await fetch('/api/tasks/create', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
           circle_id: user.circle_id,
           title: formData.title.trim(),
           description: formData.description.trim() || null,
@@ -98,18 +101,21 @@ export default function NewTaskPage() {
           max_slots: parseInt(formData.max_slots),
           location: formData.location.trim() || null,
           special_instructions: formData.special_instructions.trim() || null,
-          created_by: user.id,
-          created_at: new Date().toISOString()
+          created_by: user.id
         })
+      })
 
-      if (error) throw error
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || 'Failed to create task')
+      }
 
       alert('Task created successfully!')
       // Redirect to calendar
       window.location.href = '/dashboard/calendar'
     } catch (error) {
       console.error('Error creating task:', error)
-      alert('Failed to create task')
+      alert(error instanceof Error ? error.message : 'Failed to create task')
     } finally {
       setIsSubmitting(false)
     }

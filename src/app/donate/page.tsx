@@ -54,7 +54,7 @@ export default function GiftPage() {
           .eq('id', authUser.id)
           .single()
 
-        if (!userProfile?.circle_id) return
+        if (!userProfile || !(userProfile as { circle_id?: string }).circle_id) return
 
         setUser(userProfile)
 
@@ -62,7 +62,7 @@ export default function GiftPage() {
         const { data: patientData } = await supabase
           .from('users')
           .select('id, display_name, zelle_id, zelle_qr_code_url')
-          .eq('circle_id', userProfile.circle_id)
+          .eq('circle_id', (userProfile as { circle_id?: string }).circle_id!)
           .eq('role', 'patient')
           .single()
 
@@ -77,14 +77,14 @@ export default function GiftPage() {
             *,
             sender:users!gifts_sender_id_fkey(display_name)
           `)
-          .eq('circle_id', userProfile.circle_id)
+          .eq('circle_id', (userProfile as { circle_id?: string }).circle_id!)
           .order('created_at', { ascending: false })
 
         if (giftsData) {
-          setGifts(giftsData.map(gift => ({
+          setGifts(giftsData.map((gift: Record<string, unknown>) => ({
             ...gift,
             sender: Array.isArray(gift.sender) ? gift.sender[0] : gift.sender
-          })))
+          })) as Gift[])
         }
       } catch (error) {
         console.error('Error fetching data:', error)
@@ -125,16 +125,21 @@ export default function GiftPage() {
         return
       }
 
-      const { error } = await supabase
-        .from('gifts')
-        .insert({
-          circle_id: user.circle_id,
-          sender_id: user.id,
-          amount: amount,
-          created_at: new Date().toISOString()
+      // Send gift using API route
+      const response = await fetch('/api/gifts/send', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          amount: amount
         })
+      })
 
-      if (error) throw error
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || 'Failed to send gift')
+      }
 
       // Send receipt email
       const emailResponse = await fetch('/api/email/send', {
@@ -177,10 +182,10 @@ export default function GiftPage() {
         .order('created_at', { ascending: false })
 
       if (giftsData) {
-        setGifts(giftsData.map(gift => ({
+        setGifts(giftsData.map((gift: Record<string, unknown>) => ({
           ...gift,
           sender: Array.isArray(gift.sender) ? gift.sender[0] : gift.sender
-        })))
+        })) as Gift[])
       }
     } catch (error) {
       console.error('Failed to process donation:', error)

@@ -180,8 +180,10 @@ export default function DashboardPage() {
           .limit(5)
 
         if (giftsData) {
-          setGifts(giftsData.map(gift => ({
-            ...gift,
+          setGifts(giftsData.map((gift: Record<string, unknown>) => ({
+            id: gift.id as string,
+            amount: gift.amount as number,
+            created_at: gift.created_at as string,
             sender: Array.isArray(gift.sender) 
               ? gift.sender[0] 
               : gift.sender
@@ -325,8 +327,10 @@ export default function DashboardPage() {
             .order('created_at', { ascending: false })
             .limit(5)
           if (giftsData) {
-            setGifts(giftsData.map(gift => ({
-              ...gift,
+            setGifts(giftsData.map((gift: Record<string, unknown>) => ({
+              id: gift.id as string,
+              amount: gift.amount as number,
+              created_at: gift.created_at as string,
               sender: Array.isArray(gift.sender) 
                 ? gift.sender[0] 
                 : gift.sender
