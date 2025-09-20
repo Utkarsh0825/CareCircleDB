@@ -15,7 +15,11 @@ import { useColorTheme } from '@/components/color-theme-provider'
 import { AvatarSelector } from '@/components/avatar-selector'
 import Link from 'next/link'
 
+
+import { useToast } from '@/hooks/use-toast'
 export default function SettingsPage() {
+  const { toast } = useToast()
+
   const [user, setUser] = useState<{ 
     id: string
     display_name: string
@@ -100,7 +104,11 @@ export default function SettingsPage() {
         router.push('/')
       } catch (error) {
         console.error('Error leaving circle:', error)
-        alert('Failed to leave circle')
+        toast({
+          title: "Error", 
+          description: "Failed to leave circle",
+          variant: "destructive"
+        })
       }
     }
   }
@@ -111,13 +119,21 @@ export default function SettingsPage() {
 
     // Validate file type
     if (!file.type.startsWith('image/')) {
-      alert('Please select an image file')
+      toast({
+          title: "Info",
+          description: "Please select an image file",
+          variant: "default"
+        })
       return
     }
 
     // Validate file size (max 5MB)
     if (file.size > 5 * 1024 * 1024) {
-      alert('File size must be less than 5MB')
+      toast({
+          title: "Info",
+          description: "File size must be less than 5MB",
+          variant: "default"
+        })
       return
     }
 
@@ -145,7 +161,11 @@ export default function SettingsPage() {
       setZelleQrCode(data.publicUrl)
     } catch (error) {
       console.error('Error uploading Zelle QR code:', error)
-      alert('Failed to upload QR code. Please try again.')
+      toast({
+          title: "Error", 
+          description: "Failed to upload QR code. Please try again.",
+          variant: "destructive"
+        })
     }
   }
 
@@ -178,11 +198,19 @@ export default function SettingsPage() {
       const data = await response.json()
       if (data.success && data.user) {
         setUser(data.user)
-        alert('Profile saved successfully!')
+        toast({
+          title: "Success",
+          description: "Profile saved successfully!",
+          variant: "success"
+        })
       }
     } catch (error) {
       console.error('Failed to save profile:', error)
-      alert(`Failed to save profile: ${error instanceof Error ? error.message : 'Unknown error'}`)
+      toast({
+          title: "Error",
+          description: `Failed to save profile: ${error instanceof Error ? error.message : 'Unknown error'}`,
+          variant: "destructive"
+        })
     } finally {
       setIsSaving(false)
     }

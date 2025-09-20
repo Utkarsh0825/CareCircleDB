@@ -11,6 +11,8 @@ import { createClient } from '@/lib/supabase/client'
 import { format } from 'date-fns'
 import Link from 'next/link'
 
+
+import { useToast } from '@/hooks/use-toast'
 const GIFT_AMOUNTS = [
   { value: 1000, label: '$10' },
   { value: 2500, label: '$25' },
@@ -31,6 +33,8 @@ interface Gift {
 }
 
 export default function GiftPage() {
+  const { toast } = useToast()
+
   const [user, setUser] = useState<{ id: string; display_name: string; role: string; circle_id: string; email?: string } | null>(null)
   const [patient, setPatient] = useState<{ id: string; display_name: string; zelle_id?: string; zelle_qr_code_url?: string } | null>(null)
   const [gifts, setGifts] = useState<Gift[]>([])
@@ -121,7 +125,11 @@ export default function GiftPage() {
       const amount = customAmount ? parseInt(customAmount) * 100 : selectedAmount
       
       if (!amount || amount < 100) {
-        alert('Please enter a valid amount (minimum $1)')
+        toast({
+          title: "Info",
+          description: "Please enter a valid amount (minimum $1)",
+          variant: "default"
+        })
         return
       }
 
@@ -184,7 +192,11 @@ export default function GiftPage() {
       }
     } catch (error) {
       console.error('Failed to process donation:', error)
-      alert('Failed to process donation. Please try again.')
+      toast({
+          title: "Error", 
+          description: "Failed to process donation. Please try again.",
+          variant: "destructive"
+        })
     } finally {
       setIsProcessing(false)
     }

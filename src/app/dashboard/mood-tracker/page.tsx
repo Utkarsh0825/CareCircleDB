@@ -17,6 +17,7 @@ import {
   AlertCircle
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { useToast } from '@/hooks/use-toast'
 import Link from 'next/link'
 import { format, subDays, startOfWeek, endOfWeek, eachDayOfInterval } from 'date-fns'
 
@@ -52,6 +53,7 @@ export default function MoodTrackerPage() {
   const [user, setUser] = useState<{ id: string; display_name: string; role: string; circle_id: string } | null>(null)
   const [loading, setLoading] = useState(true)
   const supabase = createClient()
+  const { toast } = useToast()
 
   useEffect(() => {
     const fetchData = async () => {
@@ -196,10 +198,18 @@ export default function MoodTrackerPage() {
       }
 
       setNotes('')
-      alert('Mood entry saved successfully!')
+      toast({
+        title: "Success",
+        description: "Mood entry saved successfully!",
+        variant: "success"
+      })
     } catch (error) {
       console.error('Error saving mood entry:', error)
-      alert('Failed to save mood entry')
+      toast({
+        title: "Error",
+        description: "Failed to save mood entry",
+        variant: "destructive"
+      })
     } finally {
       setIsSubmitting(false)
     }

@@ -12,6 +12,8 @@ import { createClient } from '@/lib/supabase/client'
 import Link from 'next/link'
 import { format, addDays } from 'date-fns'
 
+
+import { useToast } from '@/hooks/use-toast'
 const TASK_TYPES = [
   { value: 'meal', label: 'Meal Preparation', description: 'Cook or prepare meals' },
   { value: 'delivery', label: 'Food Delivery', description: 'Pick up and deliver food' },
@@ -30,6 +32,8 @@ const TIME_SLOTS = [
 ]
 
 export default function NewTaskPage() {
+  const { toast } = useToast()
+
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -104,12 +108,20 @@ export default function NewTaskPage() {
 
       if (error) throw error
 
-      alert('Task created successfully!')
+      toast({
+          title: "Success",
+          description: "Task created successfully!",
+          variant: "success"
+        })
       // Redirect to calendar
       window.location.href = '/dashboard/calendar'
     } catch (error) {
       console.error('Error creating task:', error)
-      alert('Failed to create task')
+      toast({
+          title: "Error", 
+          description: "Failed to create task",
+          variant: "destructive"
+        })
     } finally {
       setIsSubmitting(false)
     }

@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog'
 import { Calendar, CalendarDays, Clock, MapPin, Users, Plus, Download, HelpCircle, AlertTriangle, Edit, Trash2, CheckCircle } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { useToast } from '@/hooks/use-toast'
@@ -62,6 +63,7 @@ export default function CalendarPage() {
   const [currentDate, setCurrentDate] = useState(new Date())
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [deleteTaskId, setDeleteTaskId] = useState<string | null>(null)
   const searchParams = useSearchParams()
   const supabase = createClient()
   const { toast } = useToast()
@@ -327,7 +329,11 @@ export default function CalendarPage() {
       setTasks(tasksData || [])
     } catch (error) {
       console.error('Error creating task:', error)
-      alert(`Failed to create task: ${error.message}`)
+      toast({
+        title: "Error",
+        description: `Failed to create task: ${error.message}`,
+        variant: "destructive"
+      })
     } finally {
       setSaving(false)
     }
@@ -392,7 +398,11 @@ export default function CalendarPage() {
       setTasks(tasksData || [])
     } catch (error) {
       console.error('Error unclaiming task:', error)
-      alert('Failed to unclaim task')
+      toast({
+        title: "Error",
+        description: "Failed to unclaim task",
+        variant: "destructive"
+      })
     }
   }
 
@@ -434,21 +444,31 @@ export default function CalendarPage() {
         throw new Error(errorData.error || 'Failed to update task')
       }
 
-      alert('Task updated successfully!')
+      toast({
+        title: "Success",
+        description: "Task updated successfully!",
+        variant: "success"
+      })
       await fetchData()
     } catch (error) {
       console.error('Error updating task:', error)
-      alert(error.message || 'Failed to update task')
+      toast({
+        title: "Error",
+        description: error.message || 'Failed to update task',
+        variant: "destructive"
+      })
     }
   }
 
   const handleDeleteTask = async (taskId: string) => {
-    if (!confirm('Are you sure you want to delete this task? This will notify all caregivers who have claimed it.')) {
-      return
-    }
+    setDeleteTaskId(taskId)
+  }
+
+  const confirmDeleteTask = async () => {
+    if (!deleteTaskId) return
 
     try {
-      const response = await fetch(`/api/tasks/delete?task_id=${taskId}`, {
+      const response = await fetch(`/api/tasks/delete?task_id=${deleteTaskId}`, {
         method: 'DELETE'
       })
 
@@ -457,11 +477,21 @@ export default function CalendarPage() {
         throw new Error(errorData.error || 'Failed to delete task')
       }
 
-      alert('Task deleted successfully!')
+      toast({
+        title: "Success",
+        description: "Task deleted successfully!",
+        variant: "success"
+      })
       await fetchData()
     } catch (error) {
       console.error('Error deleting task:', error)
-      alert(error.message || 'Failed to delete task')
+      toast({
+        title: "Error",
+        description: error.message || 'Failed to delete task',
+        variant: "destructive"
+      })
+    } finally {
+      setDeleteTaskId(null)
     }
   }
 

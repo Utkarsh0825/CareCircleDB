@@ -22,6 +22,8 @@ import Link from 'next/link'
 import { format } from 'date-fns'
 import { useParams } from 'next/navigation'
 
+
+import { useToast } from '@/hooks/use-toast'
 interface Task {
   id: string
   title: string
@@ -66,6 +68,8 @@ const TASK_TYPES = {
 }
 
 export default function TaskDetailsPage() {
+  const { toast } = useToast()
+
   const [task, setTask] = useState<Task | null>(null)
   const [claims, setClaims] = useState<TaskClaim[]>([])
   const [loading, setLoading] = useState(true)
@@ -181,10 +185,18 @@ export default function TaskDetailsPage() {
         setTask(prev => prev ? { ...prev, claimed_slots: prev.claimed_slots + 1 } : null)
       }
 
-      alert('Task claimed successfully!')
+      toast({
+          title: "Success",
+          description: "Task claimed successfully!",
+          variant: "success"
+        })
     } catch (error) {
       console.error('Error claiming task:', error)
-      alert('Failed to claim task')
+      toast({
+          title: "Error", 
+          description: "Failed to claim task",
+          variant: "destructive"
+        })
     } finally {
       setClaiming(false)
     }
@@ -231,10 +243,18 @@ export default function TaskDetailsPage() {
         setTask(prev => prev ? { ...prev, claimed_slots: prev.claimed_slots - 1 } : null)
       }
 
-      alert('Task unclaimed successfully!')
+      toast({
+          title: "Success",
+          description: "Task unclaimed successfully!",
+          variant: "success"
+        })
     } catch (error) {
       console.error('Error unclaiming task:', error)
-      alert('Failed to unclaim task')
+      toast({
+          title: "Error", 
+          description: "Failed to unclaim task",
+          variant: "destructive"
+        })
     } finally {
       setClaiming(false)
     }

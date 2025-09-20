@@ -7,7 +7,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
+
+import { useToast } from '@/hooks/use-toast'
 export default function CreateCirclePage() {
+  const { toast } = useToast()
+
   const supabase = createClient()
   const router = useRouter()
   const [circleName, setCircleName] = useState("")
@@ -56,7 +60,11 @@ export default function CreateCirclePage() {
       router.push('/dashboard')
     } catch (error: unknown) {
       const err = error as Error
-      alert(`Failed to create circle: ${err.message}`)
+      toast({
+          title: "Error",
+          description: `Failed to create circle: ${err.message}`,
+          variant: "destructive"
+        })
     } finally {
       setCreating(false)
     }

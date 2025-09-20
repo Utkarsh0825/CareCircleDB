@@ -12,7 +12,11 @@ import { Users, Plus, User, Copy, Check, Mail, Trash2, AlertTriangle, Heart } fr
 import { createClient } from '@/lib/supabase/client'
 import Link from 'next/link'
 
+
+import { useToast } from '@/hooks/use-toast'
 export default function SuperstarsPage() {
+  const { toast } = useToast()
+
   const [user, setUser] = useState<{ id: string; display_name: string; role: string; circle_id: string } | null>(null)
   const [members, setMembers] = useState<Array<{
     id: string
@@ -129,10 +133,18 @@ export default function SuperstarsPage() {
 
       setNewMemberEmail('')
       setShowInviteDialog(false)
-      alert('Invite sent successfully!')
+      toast({
+          title: "Success",
+          description: "Invite sent successfully!",
+          variant: "success"
+        })
     } catch (error) {
       console.error('Error sending invite:', error)
-      alert('Failed to send invite')
+      toast({
+          title: "Error", 
+          description: "Failed to send invite",
+          variant: "destructive"
+        })
     }
   }
 
@@ -162,7 +174,11 @@ export default function SuperstarsPage() {
       setRemoveConfirmationText('')
     } catch (error) {
       console.error('Error removing member:', error)
-      alert('Failed to remove member')
+      toast({
+          title: "Error", 
+          description: "Failed to remove member",
+          variant: "destructive"
+        })
     }
   }
 

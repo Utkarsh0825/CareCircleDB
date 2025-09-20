@@ -12,6 +12,8 @@ import { createClient } from '@/lib/supabase/client'
 import Link from 'next/link'
 import { format } from 'date-fns'
 
+
+import { useToast } from '@/hooks/use-toast'
 interface Post {
   id: string
   content: string
@@ -39,6 +41,8 @@ const POST_TYPES = [
 ]
 
 export default function PostPage() {
+  const { toast } = useToast()
+
   const [content, setContent] = useState('')
   const [postType, setPostType] = useState<'update' | 'gratitude' | 'request'>('update')
   const [mood, setMood] = useState<'great' | 'good' | 'okay' | 'tough' | 'bad'>('good')
@@ -189,10 +193,18 @@ export default function PostPage() {
       setContent('')
       setPostType('update')
       setMood('good')
-      alert('Post shared successfully!')
+      toast({
+          title: "Success",
+          description: "Post shared successfully!",
+          variant: "success"
+        })
     } catch (error) {
       console.error('Error creating post:', error)
-      alert('Failed to share post')
+      toast({
+          title: "Error", 
+          description: "Failed to share post",
+          variant: "destructive"
+        })
     } finally {
       setIsSubmitting(false)
     }

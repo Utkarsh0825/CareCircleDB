@@ -11,6 +11,8 @@ import { createClient } from '@/lib/supabase/client'
 import Link from 'next/link'
 import { format } from 'date-fns'
 
+
+import { useToast } from '@/hooks/use-toast'
 interface NotificationSettings {
   email_opt_in: boolean
   bad_day_alerts: boolean
@@ -30,6 +32,8 @@ interface NotificationHistory {
 }
 
 export default function NotificationsPage() {
+  const { toast } = useToast()
+
   const [settings, setSettings] = useState<NotificationSettings>({
     email_opt_in: true,
     bad_day_alerts: true,
@@ -109,7 +113,11 @@ export default function NotificationsPage() {
       setSettings(prev => ({ ...prev, [key]: value }))
     } catch (error) {
       console.error('Error updating notification settings:', error)
-      alert('Failed to update settings')
+      toast({
+          title: "Error", 
+          description: "Failed to update settings",
+          variant: "destructive"
+        })
     } finally {
       setSaving(false)
     }

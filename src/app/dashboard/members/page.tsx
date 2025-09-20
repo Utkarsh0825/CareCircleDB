@@ -9,6 +9,8 @@ import { createClient } from '@/lib/supabase/client'
 import { UserAvatar } from '@/components/user-avatar'
 import Link from 'next/link'
 
+
+import { useToast } from '@/hooks/use-toast'
 interface Member {
   id: string
   display_name: string
@@ -20,6 +22,8 @@ interface Member {
 }
 
 export default function MembersPage() {
+  const { toast } = useToast()
+
   const [members, setMembers] = useState<Member[]>([])
   const [loading, setLoading] = useState(true)
   const [user, setUser] = useState<{ id: string; display_name: string; role: string; circle_id: string } | null>(null)
@@ -282,7 +286,11 @@ export default function MembersPage() {
                   size="sm"
                   onClick={() => {
                     navigator.clipboard.writeText(user.circle_id?.slice(-8).toUpperCase() || '')
-                    alert('Invite code copied to clipboard!')
+                    toast({
+          title: "Info",
+          description: "Invite code copied to clipboard!",
+          variant: "default"
+        })
                   }}
                 >
                   Copy
