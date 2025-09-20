@@ -94,7 +94,7 @@ export async function POST(request: Request) {
   }
 }
 
-function createEmailHTML(notification: any): string {
+function createEmailHTML(notification: { type: string; data: Record<string, unknown>; subject: string; content: string; }): string {
   const baseHTML = `
     <!DOCTYPE html>
     <html>

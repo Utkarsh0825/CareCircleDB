@@ -10,7 +10,8 @@ export async function GET() {
     const testCode = generateInviteCode()
     
     // Test database connection
-    const { data: circles, error } = await supabase
+    const supabaseClient = await supabase
+    const { data: circles, error } = await supabaseClient
       .from('circles')
       .select('*')
       .limit(5)

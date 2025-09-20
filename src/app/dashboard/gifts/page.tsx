@@ -11,6 +11,8 @@ interface Gift {
   id: string
   amount: number
   created_at: string
+  sender_id: string
+  circle_id: string
   sender: {
     display_name: string
   }
@@ -46,7 +48,11 @@ export default function GiftsPage() {
 
         if (giftsData) {
           setGifts(giftsData.map(gift => ({
-            ...gift,
+            id: gift.id,
+            amount: gift.amount,
+            created_at: gift.created_at,
+            sender_id: (gift as any).sender_id || '',
+            circle_id: (gift as any).circle_id || '',
             sender: Array.isArray(gift.sender) ? gift.sender[0] : gift.sender
           })))
         }

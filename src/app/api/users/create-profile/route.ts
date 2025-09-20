@@ -14,7 +14,8 @@ export async function POST(request: NextRequest) {
     const adminSupabase = createAdminClient()
 
     // Get the current user to verify authentication
-    const { data: { user }, error: userError } = await supabase.auth.getUser()
+    const supabaseClient = await supabase
+    const { data: { user }, error: userError } = await supabaseClient.auth.getUser()
     if (userError || !user || user.id !== userId) {
       return NextResponse.json({ error: 'User not authenticated' }, { status: 401 })
     }
