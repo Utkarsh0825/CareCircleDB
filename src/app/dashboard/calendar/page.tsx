@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -82,63 +82,63 @@ export default function CalendarPage() {
   // Debug logging for newTask initialization
   console.log('NewTask initialized with date:', formatDateForDB(new Date()))
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const { data: { user: authUser } } = await supabase.auth.getUser()
-        if (!authUser) return
+  const fetchData = useCallback(async () => {
+    try {
+      const { data: { user: authUser } } = await supabase.auth.getUser()
+      if (!authUser) return
 
-        const { data: userProfile } = await supabase
-          .from('users')
-          .select('*')
-          .eq('id', authUser.id)
-          .single()
+      const { data: userProfile } = await supabase
+        .from('users')
+        .select('*')
+        .eq('id', authUser.id)
+        .single()
 
-        if (!userProfile?.circle_id) return
+      if (!userProfile?.circle_id) return
 
-        setUser(userProfile)
+      setUser(userProfile)
 
-        // Get tasks
-        const { data: tasksData } = await supabase
-          .from('tasks')
-          .select(`
-            *,
-            task_claims:task_claims(
-              id,
-              claimed_by,
-              claimed_at,
-              user:users!task_claims_claimed_by_fkey(display_name)
-            )
-          `)
-          .eq('circle_id', userProfile.circle_id)
-          .order('task_date', { ascending: true })
+      // Get tasks
+      const { data: tasksData } = await supabase
+        .from('tasks')
+        .select(`
+          *,
+          task_claims:task_claims(
+            id,
+            claimed_by,
+            claimed_at,
+            user:users!task_claims_claimed_by_fkey(display_name)
+          )
+        `)
+        .eq('circle_id', userProfile.circle_id)
+        .order('task_date', { ascending: true })
 
-        setTasks(tasksData || [])
-        
-        // Debug logging for tasks
-        console.log('TASKS LOADED:', tasksData?.map(t => ({
-          title: t.title,
-          task_date: t.task_date,
-          id: t.id
-        })))
+      setTasks(tasksData || [])
+      
+      // Debug logging for tasks
+      console.log('TASKS LOADED:', tasksData?.map(t => ({
+        title: t.title,
+        task_date: t.task_date,
+        id: t.id
+      })))
 
-        // Handle URL parameters for filtering
-        const filter = searchParams.get('filter')
-        const date = searchParams.get('date')
-        
-        if (filter === 'unclaimed' && date) {
-          setSelectedDate(date)
-          setCurrentDate(new Date(date))
-        }
-      } catch (error) {
-        console.error('Error fetching data:', error)
-      } finally {
-        setLoading(false)
+      // Handle URL parameters for filtering
+      const filter = searchParams.get('filter')
+      const date = searchParams.get('date')
+      
+      if (filter === 'unclaimed' && date) {
+        setSelectedDate(date)
+        setCurrentDate(new Date(date))
       }
+    } catch (error) {
+      console.error('Error fetching data:', error)
+    } finally {
+      setLoading(false)
     }
-
-    fetchData()
   }, [supabase, searchParams])
+
+  useEffect(() => {
+    fetchData()
+  }, [fetchData])
 
   // Real-time subscriptions for tasks and claims
   useEffect(() => {
