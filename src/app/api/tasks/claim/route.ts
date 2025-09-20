@@ -4,15 +4,22 @@ import { createAdminClient } from '@/lib/supabase/admin'
 
 export async function POST(request: NextRequest) {
   try {
+    console.log('=== TASK CLAIM API CALLED ===')
+    
     const supabase = await createClient()
     const adminSupabase = createAdminClient()
 
     const { data: { user }, error: authError } = await supabase.auth.getUser()
+    console.log('Auth user:', { user: user?.id, error: authError })
+    
     if (authError || !user) {
+      console.log('Error: User not authenticated')
       return NextResponse.json({ error: 'User not authenticated' }, { status: 401 })
     }
 
     const { task_id } = await request.json()
+    console.log('Task ID received:', task_id)
+    
     if (!task_id) {
       return NextResponse.json({ error: 'Task ID is required' }, { status: 400 })
     }
@@ -24,12 +31,16 @@ export async function POST(request: NextRequest) {
       .eq('id', user.id)
       .single()
 
+    console.log('User profile fetch result:', { userProfile, error: profileError })
+
     if (profileError || !userProfile?.circle_id) {
+      console.log('Error: User not in a circle')
       return NextResponse.json({ error: 'User not in a circle' }, { status: 404 })
     }
 
     // Only caregivers can claim tasks
     if (userProfile.role !== 'caregiver') {
+      console.log('Error: Only caregivers can claim tasks, user role:', userProfile.role)
       return NextResponse.json({ error: 'Only caregivers can claim tasks' }, { status: 403 })
     }
 
@@ -44,12 +55,16 @@ export async function POST(request: NextRequest) {
       .eq('circle_id', userProfile.circle_id)
       .single()
 
+    console.log('Task fetch result:', { task, error: taskError })
+
     if (taskError || !task) {
+      console.log('Error: Task not found')
       return NextResponse.json({ error: 'Task not found' }, { status: 404 })
     }
 
     // Check if task is already fully claimed
     if (task.claimed_slots >= task.max_slots) {
+      console.log('Error: Task is already fully claimed')
       return NextResponse.json({ error: 'Task is already fully claimed' }, { status: 400 })
     }
 
@@ -61,11 +76,15 @@ export async function POST(request: NextRequest) {
       .eq('claimed_by', user.id)
       .single()
 
+    console.log('Existing claim check result:', { existingClaim, error: claimCheckError })
+
     if (existingClaim) {
+      console.log('Error: User has already claimed this task')
       return NextResponse.json({ error: 'You have already claimed this task' }, { status: 400 })
     }
 
     // Create task claim
+    console.log('Creating task claim with data:', { task_id, claimed_by: user.id })
     const { data: newClaim, error: claimError } = await adminSupabase
       .from('task_claims')
       .insert({
@@ -76,11 +95,15 @@ export async function POST(request: NextRequest) {
       .select()
       .single()
 
+    console.log('Task claim creation result:', { newClaim, error: claimError })
+
     if (claimError) {
+      console.error('Task claim error details:', claimError)
       return NextResponse.json({ error: 'Failed to claim task', details: claimError.message }, { status: 500 })
     }
 
     // Update task claimed_slots
+    console.log('Updating task claimed_slots from', task.claimed_slots, 'to', task.claimed_slots + 1)
     const { error: updateError } = await adminSupabase
       .from('tasks')
       .update({ 
@@ -89,7 +112,10 @@ export async function POST(request: NextRequest) {
       })
       .eq('id', task_id)
 
+    console.log('Task update result:', { updateError })
+
     if (updateError) {
+      console.error('Task update error:', updateError)
       return NextResponse.json({ error: 'Failed to update task slots' }, { status: 500 })
     }
 
